@@ -4149,8 +4149,7 @@
                    The rules only allow the accept while the order is still offered to us
                    (or open/unassigned) with no rider on it, and a quote order only counts
                    once the rider's price is saved in the same write. */
-                var isQuote =
-                  o.pricingMode === "quote" || (hasFee && num !== Number(o.deliveryFee));
+                var isQuote = o.pricingMode === "quote";
                 var ours =
                   o.status === "offered"
                     ? (o.offeredTo || []).indexOf(ME.uid) >= 0
@@ -6497,24 +6496,13 @@
             }
             function fareLine(o) {
               if (o.pricingMode === "quote") return feeRow(o);
-              var calc =
-                o.deliveryFee != null
-                  ? '<div class="feeline">Calculated fare: ' +
+              return o.deliveryFee != null
+                ? '<div class="feeline">Your fare: ' +
                     o.deliveryFee +
                     " EGP · " +
                     (+o.distanceKm || 0).toFixed(1) +
                     " km</div>"
-                  : "";
-              return (
-                calc +
-                '<div class="feerow"><label>Your delivery price (EGP) - leave empty to take the calculated fare</label><input class="feein" type="number" inputmode="numeric" min="0" step="0.01" data-fid="' +
-                o.id +
-                '" placeholder="' +
-                (o.deliveryFee != null ? o.deliveryFee : "") +
-                '" value="' +
-                esc(feeDraft[o.id] || "") +
-                '"></div>'
-              );
+                : "";
             }
             function where(o) {
               return (
@@ -7385,31 +7373,7 @@
           $("dFare").textContent = "App fee: 15 EGP · Calculating delivery price...";
           distKm(sh.pt[0], sh.pt[1], CK.lat, CK.lng).then(function (r) {
             if (q !== CK.seq) return;
-            if (r.km > MAX_KM) {
-              /* v89: a far order is never refused and never left without a price.
-                 The delivery price is computed from the real distance with the same
-                 formula, no cap. The rider may quote a different price afterwards,
-                 and the customer accepts or rejects it. */
-              CK.km = r.km;
-              CK.est = r.est || !sh.real;
-              CK.fare = Math.max(FARE_MIN, Math.round(FARE_KM * r.km));
-              var tf = cartTotal() + CK.fare + APP_FEE;
-              $("dErr").textContent = "";
-              $("dFare").textContent =
-                "Delivery: " +
-                CK.fare +
-                " EGP (" +
-                r.km.toFixed(1) +
-                " km" +
-                (CK.est ? ", estimate" : "") +
-                ") · App fee: " +
-                APP_FEE +
-                " EGP · Total: " +
-                tf +
-                " EGP · Long distance: the rider may quote a different delivery price, and you accept or reject it.";
-              $("dGo").textContent = "Place order (" + tf + " EGP)";
-              return;
-            }
+            
             if (!/^Location found/.test($("dErr").textContent)) $("dErr").textContent = "";
             CK.km = r.km;
             CK.est = r.est || !sh.real;
