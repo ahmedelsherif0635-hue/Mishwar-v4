@@ -39,9 +39,17 @@ def read_orders(path):
             sys.exit("الملف مش JSON صحيح: " + path + "\nالخطأ: " + str(e))
     if isinstance(data, dict):          # ملف نسخة احتياطية
         data = data.get("orders") or data.get("data") or []
-    if not isinstance(data, list) or not data:
-        sys.exit("مفيش طلبات في الملف: " + path)
-    return data
+    if isinstance(data, dict):          # النسخة الاحتياطية بتخزن الطلبات قاموس {معرّف: بيانات}
+        fixed = []
+        for oid, doc in data.items():
+            if isinstance(doc, dict):
+                doc = dict(doc)
+                doc.setdefault("id", oid)   # بنحط المعرّف جوه الطلب
+                fixed.append(doc)
+        data = fixed
+    if not isinstance(data, list):
+        sys.exit("شكل الملف مش مفهوم: " + path)
+    return data   # ممكن ترجع فاضية (مفيش طلبات لسه) — main بيتعامل مع الحالة دي
 
 
 def load_shops(path):
@@ -108,16 +116,85 @@ def group_orders(items, radius_m):
     return groups
 
 
+# --- 2ب) المندوبين والتقرير النصي --------------------------------------------
+def load_riders(path):
+    """بترجّع لستة مندوبين عندهم إحداثيات: [{name, lat, lng}] من ملف النسخة الاحتياطية."""
+    if not path or not os.path.exists(path):
+        return []
+    try:
+        data = json.load(open(path, encoding="utf-8"))
+    except Exception:
+        return []
+    riders = data.get("riders") if isinstance(data, dict) else None
+    if not isinstance(riders, dict):
+        return []
+    out = []
+    for rid, r in riders.items():
+        if not isinstance(r, dict):
+            continue
+        lat = r.get("lat", r.get("lastLat"))
+        lng = r.get("lng", r.get("lastLng"))
+        if lat is None and isinstance(r.get("location"), dict):
+            lat, lng = r["location"].get("lat"), r["location"].get("lng")
+        if lat is None and isinstance(r.get("loc"), dict):
+            lat, lng = r["loc"].get("lat"), r["loc"].get("lng")
+        if isinstance(lat, (int, float)) and isinstance(lng, (int, float)):
+            out.append({"id": rid, "name": r.get("name") or r.get("fullName") or r.get("phone") or rid,
+                        "lat": float(lat), "lng": float(lng)})
+    return out
+
+
+def write_text_report(path, orders_count, items, skipped, groups, radius, riders):
+    """بتكتب تقرير نصي بالعربي بيتقرأ في صفحة التحليلات."""
+    lines = ["تحليل المسافات والتجميع — مشوار", "=" * 40]
+    if not items:
+        lines.append("طلبات ليها إحداثيات: 0 (من %d)" % orders_count)
+        lines.append("مفيش طلب واحد فيه إحداثيات لحد دلوقتي، فمفيش مجموعات تتحسب.")
+        lines.append("لما الطلبات تبقى فيها إحداثيات المحل أو العميل، التحليل هيظهر هنا.")
+        open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+        return
+    multi = sum(1 for g in groups if len(g["orders"]) > 1)
+    lines.append("طلبات ليها إحداثيات: %d (من %d)" % (len(items), orders_count))
+    lines.append("عدد المجموعات: %d — منها %d فيها أكتر من طلب" % (len(groups), multi))
+    lines.append("أقصى مسافة داخل المجموعة: %.0f متر" % radius)
+    lines.append("")
+    for gi, g in enumerate(groups, start=1):
+        total = sum(float(o["total"] or 0) for o in g["orders"])
+        cx, cy = g["center"]
+        nearest = None
+        for r in riders:
+            d = distance_m(cx, cy, r["lat"], r["lng"])
+            if nearest is None or d < nearest[1]:
+                nearest = (r["name"], d)
+        lines.append("المجموعة %d — %d طلب — إجمالي %.2f جنيه" % (gi, len(g["orders"]), total))
+        if nearest:
+            lines.append("  أقرب مندوب: %s — %.1f كم من مركز المجموعة" % (nearest[0], nearest[1] / 1000.0))
+        else:
+            lines.append("  أقرب مندوب: مش متسجل (مفيش إحداثيات مندوبين)")
+        for o in g["orders"]:
+            extra = (" · على بعد %.1f كم من المندوب" % o["rider_km"]) if isinstance(o["rider_km"], (int, float)) else ""
+            lines.append("  • #%s · %s · %.2f جنيه%s" % (o["id"], o["shop"] or "-", float(o["total"] or 0), extra))
+        lines.append("")
+    open(path, "w", encoding="utf-8").write("\n".join(lines).rstrip() + "\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description="حساب المسافات وتجميع الطلبات القريبة.")
     parser.add_argument("--orders", required=True, help="مسار ملف الطلبات (JSON)")
     parser.add_argument("--shops", help="مسار shops-data.js (اختياري) لإحداثيات المحلات")
     parser.add_argument("--radius", type=float, default=500, help="أقصى مسافة داخل المجموعة بالمتر (افتراضي 500)")
     parser.add_argument("--out", default="distance-groups.csv", help="مسار ملف CSV بالنتايج")
+    parser.add_argument("--txt", default="distance-groups.txt", help="مسار تقرير نصي بالعربي (بيتقرأ في صفحة التحليلات)")
+    parser.add_argument("--riders-from", help="ملف النسخة الاحتياطية اللي فيه المندوبين (اختياري)")
     args = parser.parse_args()
 
     orders = read_orders(args.orders)      # الطلبات
     shops = load_shops(args.shops)         # المحلات
+
+    if not orders:  # مفيش طلبات لسه: تقرير واضح وبنكمل عادي بدل ما الشغل يوقف
+        write_text_report(args.txt, 0, [], 0, [], args.radius, load_riders(args.riders_from))
+        print("ملاحظة: مفيش طلبات في الملف، اتكتب تقرير فاضي في: " + args.txt)
+        return
 
     rows = []      # صفوف التقرير
     items = []     # الطلبات اللي عندها إحداثيات
@@ -139,8 +216,12 @@ def main():
             "rider_km": rider_km,                                               # مسافة المندوب
         })
 
-    if not items:
-        sys.exit("مفيش طلب واحد فيه إحداثيات. لازم كل طلب يكون فيه shopLat/shopLng أو lat/lng.")
+    riders = load_riders(args.riders_from)     # المندوبين اللي عندهم إحداثيات
+
+    if not items:  # مفيش إحداثيات: بنكتب تقرير واضح بدل ما نوقف الشغل
+        write_text_report(args.txt, len(orders), [], skipped, [], args.radius, riders)
+        print("ملاحظة: مفيش طلب فيه إحداثيات، اتكتب تقرير فاضي في: " + args.txt)
+        return
 
     groups = group_orders(items, args.radius)  # التجميع
     for gi, g in enumerate(groups, start=1):   # مجموعة مجموعة
@@ -164,12 +245,15 @@ def main():
         writer.writeheader()
         writer.writerows(rows)
 
+    write_text_report(args.txt, len(orders), items, skipped, groups, args.radius, riders)  # التقرير النصي
+
     multi = sum(1 for g in groups if len(g["orders"]) > 1)  # المجموعات اللي فيها أكتر من طلب
     print("عدد الطلبات اللي اتقرأت: %d" % len(orders))
     print("طلبات ليها إحداثيات: %d (اتخطّينا %d)" % (len(items), skipped))
     print("عدد المجموعات: %d — منها %d فيها أكتر من طلب" % (len(groups), multi))
     print("نصف قطر التجميع: %.0f متر" % args.radius)
     print("التفاصيل في: " + args.out)
+    print("التقرير النصي في: " + args.txt)
 
 
 if __name__ == "__main__":

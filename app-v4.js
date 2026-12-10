@@ -5216,7 +5216,9 @@
             '<h3 class="sec-title" style="margin-top:24px">Riders</h3><div id="admRiders" style="font-family:Arial,sans-serif"></div>' +
             '<h3 class="sec-title" style="margin-top:24px">Vodafone Cash — waiting for confirmation</h3><div id="admVC" style="font-family:Arial,sans-serif"></div>' +
             '<h3 class="sec-title" style="margin-top:24px">Open orders</h3><div id="admOpen" style="font-family:Arial,sans-serif"></div>' +
-            '<h3 class="sec-title" style="margin-top:24px">Messages</h3><div id="admMsgs" style="font-family:Arial,sans-serif"></div></div>';
+            '<h3 class="sec-title" style="margin-top:24px">Messages</h3><div id="admMsgs" style="font-family:Arial,sans-serif"></div>' +
+            '<h3 class="sec-title" style="margin-top:24px">' + (isAr() ? "تحليلات الطلبات" : "Order analytics") + '</h3><div id="admStats" style="font-family:Arial,sans-serif"></div>' +
+            '<h3 class="sec-title" style="margin-top:24px">' + (isAr() ? "تحليل المسافات والتجميع" : "Distance & grouping") + '</h3><div id="admGroups" style="font-family:Arial,sans-serif"></div></div>';
           var pb = $("admPush");
           if (pb) {
             pb.textContent = isAr() ? "فعّل الإشعارات" : "Enable notifications";
@@ -5547,6 +5549,148 @@
                 '<div class="none" style="margin:40px 0">Could not load: ' +
                 esc((x && x.message) || "error") +
                 "</div>";
+            });
+          admStats(); // تحليلات الطلبات (بتقرأ reports/latest.txt)
+          admGroups(); // تحليل المسافات والتجميع (بيقرأ reports/latest-groups.txt)
+        }
+        // --- تحليلات الطلبات: بتقرأ reports/latest.txt من نفس الريبو -------------
+        function statsNum(v) {
+          return v == null ? "—" : v;
+        }
+        function parseLatestReport(txt) {
+          var out = { count: null, avg: null, total: null, shops: [], items: [], hours: [] };
+          var lines = String(txt || "").split(/\r?\n/);
+          var mode = "";
+          for (var i = 0; i < lines.length; i++) {
+            var L = lines[i], m;
+            if ((m = L.match(/عدد الطلبات:\s*([\d,]+)/))) { out.count = m[1]; mode = ""; continue; }
+            if ((m = L.match(/متوسط قيمة الطلب:\s*([\d.,]+)/))) { out.avg = m[1]; continue; }
+            if ((m = L.match(/إجمالي قيمة الطلبات:\s*([\d.,]+)/))) { out.total = m[1]; continue; }
+            if (/محلات/.test(L)) { mode = "shops"; continue; }
+            if (/أصناف/.test(L)) { mode = "items"; continue; }
+            if (/حسب الساعة/.test(L)) { mode = "hours"; continue; }
+            if (!L.trim()) continue;
+            if (mode === "shops" && (m = L.match(/^\s*(.+?)\s+(\d+)\s+طلب\s*$/))) out.shops.push([m[1].trim(), m[2]]);
+            else if (mode === "items" && (m = L.match(/^\s*(.+?)\s+(\d+)\s+وحدة\s*$/))) out.items.push([m[1].trim(), m[2]]);
+            else if (mode === "hours" && (m = L.match(/^\s*(\d{1,2}):00\s*#*\s*(\d+)\s*$/))) out.hours.push([m[1] + ":00", m[2]]);
+          }
+          return out;
+        }
+        function statsRows(list, unit, one) {
+          if (!list.length) return '<tr><td colspan="2">—</td></tr>';
+          return list.map(function (r) {
+            var u = one && String(r[1]) === "1" ? one : unit; // المفرد في الإنجليزي
+            return "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + " " + u + "</td></tr>";
+          }).join("");
+        }
+        function admStats() {
+          var box = $("admStats");
+          if (!box) return;
+          var ar = isAr();
+          box.innerHTML = '<div class="none">' + (ar ? "بنقرأ آخر تقرير..." : "Loading the latest report...") + "</div>";
+          fetch("reports/latest.txt?t=" + Date.now(), { cache: "no-store" })
+            .then(function (r) {
+              if (!r.ok) throw new Error("HTTP " + r.status);
+              var lm = r.headers.get("last-modified");
+              return r.text().then(function (t) { return { txt: t, lm: lm }; });
+            })
+            .then(function (res) {
+              var d = parseLatestReport(res.txt);
+              var empty = !String(res.txt || "").trim() || (d.count == null && !d.shops.length && !d.items.length && !d.hours.length);
+              if (empty) {
+                box.innerHTML = '<div class="ordcard" style="max-width:none"><h4>' + (ar ? "تحليلات الطلبات" : "Order analytics") + "</h4><div>" + (ar ? "التقرير لسه مش موجود أو فاضي. أول ما التشغيل اليومي يكتب reports/latest.txt هتلاقي الأرقام هنا." : "The report is missing or empty. Once the daily run writes reports/latest.txt the numbers appear here.") + "</div></div>";
+                return;
+              }
+              var stamp = res.lm ? new Date(res.lm) : new Date();
+              var when = stamp.toLocaleString(ar ? "ar-EG" : "en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+              var maxH = 1;
+              d.hours.forEach(function (h) { if (+h[1] > maxH) maxH = +h[1]; });
+              var hoursRows = d.hours.length ? d.hours.map(function (h) {
+                var w = Math.max(4, Math.round((+h[1] / maxH) * 100));
+                return '<tr><td style="white-space:nowrap">' + esc(h[0]) + '</td><td style="width:100%"><div style="background:#e6f2f1;border-radius:4px;height:10px"><div style="width:' + w + '%;background:#0e8f8a;height:10px;border-radius:4px"></div></div></td><td style="text-align:center">' + esc(h[1]) + "</td></tr>";
+              }).join("") : '<tr><td colspan="3">—</td></tr>';
+              box.innerHTML =
+                '<div class="ordcard" style="max-width:none"><h4>' + (ar ? "تحليلات الطلبات — آخر تقرير" : "Order analytics — latest report") + "</h4>" +
+                '<div class="statcards" style="max-width:none;margin:6px 0 12px">' +
+                  "<div><b>" + esc(statsNum(d.count)) + "</b><small>" + (ar ? "عدد الطلبات" : "Orders") + "</small></div>" +
+                  "<div><b>" + esc(statsNum(d.avg)) + " " + (ar ? "جنيه" : "EGP") + "</b><small>" + (ar ? "متوسط الطلب" : "Average order") + "</small></div>" +
+                  "<div><b>" + esc(statsNum(d.total)) + " " + (ar ? "جنيه" : "EGP") + "</b><small>" + (ar ? "إجمالي الطلبات" : "Total value") + "</small></div>" +
+                "</div>" +
+                '<h4 style="margin:10px 0 4px">' + (ar ? "أكتر المحلات" : "Top shops") + '</h4><table class="admtbl">' + statsRows(d.shops, ar ? "طلب" : "orders", ar ? "طلب" : "order") + "</table>" +
+                '<h4 style="margin:14px 0 4px">' + (ar ? "أكتر الأصناف" : "Top items") + '</h4><table class="admtbl">' + statsRows(d.items, ar ? "وحدة" : "units", ar ? "وحدة" : "unit") + "</table>" +
+                '<h4 style="margin:14px 0 4px">' + (ar ? "الطلبات حسب الساعة" : "Orders by hour") + '</h4><table class="admtbl">' + hoursRows + "</table>" +
+                '<small class="hint">' + (ar ? "آخر تحديث للتقرير: " : "Report last updated: ") + esc(when) + " · " + (ar ? "اتقري دلوقتي " : "read now ") + esc(new Date().toLocaleTimeString(ar ? "ar-EG" : "en-GB", { hour: "2-digit", minute: "2-digit" })) + "</small></div>";
+            })
+            .catch(function (e) {
+              box.innerHTML = '<div class="ordcard" style="max-width:none"><h4>' + (ar ? "تحليلات الطلبات" : "Order analytics") + "</h4><div>" + (ar ? "مش قادرين نقرأ التقرير دلوقتي (" : "Could not read the report (") + esc((e && e.message) || "error") + (ar ? "). جرّب تحديث الصفحة." : "). Try refreshing.") + "</div></div>";
+            });
+        }
+        // --- تحليل المسافات والتجميع: بيقرأ reports/latest-groups.txt ------------
+        function parseGroupsReport(txt) {
+          var out = { withCoords: null, total: null, groups: null, multi: null, radius: null, list: [] };
+          var lines = String(txt || "").split(/\r?\n/);
+          var cur = null, m;
+          for (var i = 0; i < lines.length; i++) {
+            var L = lines[i];
+            if ((m = L.match(/طلبات ليها إحداثيات:\s*(\d+)\s*\(من\s*(\d+)\)/))) { out.withCoords = m[1]; out.total = m[2]; continue; }
+            if ((m = L.match(/عدد المجموعات:\s*(\d+)\s*—\s*منها\s*(\d+)/))) { out.groups = m[1]; out.multi = m[2]; continue; }
+            if ((m = L.match(/أقصى مسافة داخل المجموعة:\s*(\d+)/))) { out.radius = m[1]; continue; }
+            if ((m = L.match(/^المجموعة\s+(\d+)\s*—\s*(\d+)\s*طلب\s*—\s*إجمالي\s*([\d.]+)/))) {
+              cur = { n: m[1], count: m[2], total: m[3], rider: "", km: "", orders: [] };
+              out.list.push(cur);
+              continue;
+            }
+            if (!cur) continue;
+            if ((m = L.match(/^\s*أقرب مندوب:\s*(.+?)\s*(?:—\s*([\d.]+)\s*كم.*)?$/))) {
+              cur.rider = m[1].replace(/\s+$/, "");
+              cur.km = m[2] || "";
+              continue;
+            }
+            if ((m = L.match(/^\s*•\s*#(\S+)\s*·\s*(.+?)\s*·\s*([\d.]+)\s*جنيه(.*)$/))) {
+              cur.orders.push({ id: m[1], shop: m[2], total: m[3], note: (m[4] || "").trim() });
+            }
+          }
+          return out;
+        }
+        function admGroups() {
+          var box = $("admGroups");
+          if (!box) return;
+          var ar = isAr();
+          box.innerHTML = '<div class="none">' + (ar ? "بنقرأ تحليل المسافات..." : "Loading the distance report...") + "</div>";
+          fetch("reports/latest-groups.txt?t=" + Date.now(), { cache: "no-store" })
+            .then(function (r) {
+              if (!r.ok) throw new Error("HTTP " + r.status);
+              var lm = r.headers.get("last-modified");
+              return r.text().then(function (t) { return { txt: t, lm: lm }; });
+            })
+            .then(function (res) {
+              var d = parseGroupsReport(res.txt);
+              var empty = !String(res.txt || "").trim() || (d.groups == null && !d.list.length);
+              if (empty) {
+                box.innerHTML = '<div class="ordcard" style="max-width:none"><h4>' + (ar ? "تحليل المسافات والتجميع" : "Distance & grouping") + "</h4><div>" + (ar ? "ملف التحليل لسه مش موجود أو فاضي. أول ما التشغيل اليومي يكتب reports/latest-groups.txt هتلاقي المجموعات هنا." : "The grouping report is missing or empty. Once the daily run writes reports/latest-groups.txt the groups appear here.") + "</div></div>";
+                return;
+              }
+              var stamp = res.lm ? new Date(res.lm) : new Date();
+              var when = stamp.toLocaleString(ar ? "ar-EG" : "en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+              var rows = d.list.map(function (g) {
+                var orders = g.orders.map(function (o) {
+                  return '<div style="font-size:12.5px;color:#4a5b59;margin:2px 0">#' + esc(o.id) + " · " + esc(o.shop) + " · " + esc(o.total) + " " + (ar ? "جنيه" : "EGP") + (ar && o.note ? " · " + esc(o.note.replace(/^·\s*/, "")) : "") + "</div>";
+                }).join("");
+                return '<tr><td style="white-space:nowrap">' + (ar ? "مجموعة " : "Group ") + esc(g.n) + "</td><td>" + esc(g.count) + "</td><td>" + esc(g.total) + " " + (ar ? "جنيه" : "EGP") + "</td><td>" + (g.rider ? esc(g.rider) + (g.km ? " — " + esc(g.km) + " " + (ar ? "كم" : "km") : "") : (ar ? "—" : "—")) + "</td></tr><tr><td colspan=\"4\" style=\"border-top:none;padding-top:0\">" + orders + "</td></tr>";
+              }).join("");
+              box.innerHTML =
+                '<div class="ordcard" style="max-width:none"><h4>' + (ar ? "تحليل المسافات والتجميع — آخر تقرير" : "Distance & grouping — latest report") + "</h4>" +
+                '<div class="statcards" style="max-width:none;margin:6px 0 12px">' +
+                  "<div><b>" + esc(d.withCoords == null ? "—" : d.withCoords) + (d.total ? " / " + esc(d.total) : "") + "</b><small>" + (ar ? "طلبات ليها إحداثيات" : "Orders with coordinates") + "</small></div>" +
+                  "<div><b>" + esc(d.groups == null ? "—" : d.groups) + "</b><small>" + (ar ? "عدد المجموعات" : "Groups") + (d.multi != null ? " (" + esc(d.multi) + " " + (ar ? "فيها أكتر من طلب" : "with 2+ orders") + ")" : "") + "</small></div>" +
+                  "<div><b>" + esc(d.radius == null ? "—" : d.radius + " " + (ar ? "متر" : "m")) + "</b><small>" + (ar ? "أقصى مسافة داخل المجموعة" : "Max distance in a group") + "</small></div>" +
+                "</div>" +
+                '<table class="admtbl"><tr><th>' + (ar ? "المجموعة" : "Group") + "</th><th>" + (ar ? "طلبات" : "Orders") + "</th><th>" + (ar ? "الإجمالي" : "Total") + "</th><th>" + (ar ? "أقرب مندوب" : "Nearest rider") + "</th></tr>" +
+                (rows || '<tr><td colspan="4">—</td></tr>') + "</table>" +
+                '<small class="hint">' + (ar ? "آخر تحديث للتقرير: " : "Report last updated: ") + esc(when) + " · " + (ar ? "اتقري دلوقتي " : "read now ") + esc(new Date().toLocaleTimeString(ar ? "ar-EG" : "en-GB", { hour: "2-digit", minute: "2-digit" })) + "</small></div>";
+            })
+            .catch(function (e) {
+              box.innerHTML = '<div class="ordcard" style="max-width:none"><h4>' + (ar ? "تحليل المسافات والتجميع" : "Distance & grouping") + "</h4><div>" + (ar ? "مش قادرين نقرأ ملف التحليل دلوقتي (" : "Could not read the grouping report (") + esc((e && e.message) || "error") + (ar ? "). جرّب تحديث الصفحة." : "). Try refreshing.") + "</div></div>";
             });
         }
         window.MW = {

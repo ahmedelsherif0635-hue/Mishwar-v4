@@ -9,6 +9,7 @@
 #      3) بيحفظ التقرير في فولدر reports/ ويعمله commit في الريبو:
 #         - reports/report-YYYY-MM-DD.txt (تقرير اليوم بتاريخه)
 #         - reports/latest.txt (نفس التقرير باسم ثابت، عشان يبقى فيه لينك واحد دايم)
+#         - reports/report-YYYY-MM-DD-groups.txt + reports/latest-groups.txt (تحليل المسافات والتجميع)
 #
 #  ملاحظات مهمة:
 #    - مفتاح الخدمة (service account) بيتحفظ كـ Secret في إعدادات الريبو باسم
@@ -78,6 +79,13 @@ jobs:
           mkdir -p reports
           python scripts/01_order_analysis.py --orders "$RUNNER_TEMP/backups/mishwar-$DAY.json" --out "reports/report-$DAY.txt"
           cp "reports/report-$DAY.txt" reports/latest.txt # نسخة باسم ثابت: reports/latest.txt
+
+      # 6ب) تجميع المسافات والطلبات القريبة (سكربت 04) وكتابة تقرير المجموعات
+      - name: تجميع المسافات
+        run: |
+          DAY=$(date +%F)
+          python scripts/04_distance_grouping.py --orders "$RUNNER_TEMP/backups/mishwar-$DAY.json" --shops shops-data.js --riders-from "$RUNNER_TEMP/backups/mishwar-$DAY.json" --radius 500 --out "$RUNNER_TEMP/distance-groups.csv" --txt "reports/report-$DAY-groups.txt"
+          cp "reports/report-$DAY-groups.txt" reports/latest-groups.txt # نسخة باسم ثابت
 
       # 7) نمسح المفتاح من السيرفر مهما حصل (حتى لو خطوة قبله فشلت)
       - name: مسح المفتاح
