@@ -3982,6 +3982,61 @@
                   });
               });
           },
+          /* v88: the customer accepts the delivery price a rider quoted.
+             The rules (qA) allow exactly: status, feeAcceptedAt, and for a wallet
+             payment payStatus + walletCharged with the balance taken in the same write. */
+          acceptFee: function (id) {
+            var db = this.db;
+            return db.runTransaction(function (t) {
+              var ref = db.doc("orders/" + id);
+              return t.get(ref).then(function (d) {
+                var o = d.data();
+                if (o.status !== "quoted") throw new Error("This order has no quoted price");
+                var x = { status: "accepted", feeAcceptedAt: Date.now() };
+                if (o.payMethod === "wallet") {
+                  var wref = db.doc("wallets/" + ME.uid);
+                  return t.get(wref).then(function (w) {
+                    var bal = (w.exists && w.data().balance) || 0;
+                    var need = (o.total || 0) + (o.deliveryFee || 0) + (o.appFee || 0);
+                    if (bal < need) throw new Error("Wallet balance is not enough");
+                    t.update(wref, { balance: bal - need });
+                    x.payStatus = "paid";
+                    x.walletCharged = true;
+                    t.update(ref, x);
+                  });
+                }
+                t.update(ref, x);
+              });
+            });
+          },
+          /* v88: the customer rejects the quoted price. The order is not cancelled:
+             it drops the rider and his price and goes back into normal dispatch to the
+             next riders. The rules (qR) allow exactly these keys. */
+          rejectFee: function (id) {
+            var self = this,
+              db = this.db;
+            return db
+              .doc("orders/" + id)
+              .get()
+              .then(function (d) {
+                var o = Object.assign({ id: d.id }, d.data());
+                if (o.status !== "quoted") throw new Error("This order has no quoted price");
+                var declined = (o.declined || []).concat([o.riderId]);
+                return self.riders().then(function (rs) {
+                  var next = pickTop(rs, orderPt(o), declined, 3);
+                  return db.doc("orders/" + id).update({
+                    status: next.length ? "offered" : "waiting",
+                    offeredTo: next,
+                    riderId: null,
+                    riderName: null,
+                    riderPhone: null,
+                    deliveryFee: null,
+                    declined: declined,
+                    offeredAt: Date.now(),
+                  });
+                });
+              });
+          },
           _o: function (d) {
             var o = Object.assign({ id: d.id }, d.data());
             if (o.createdAt && o.createdAt.toMillis) o.createdAt = o.createdAt.toMillis();
@@ -4701,7 +4756,12 @@
               FM(o.appFee) +
               " EGP = <b>" +
               gt(o) +
-              ' EGP</b> <span>The price will not change at delivery.</span></div></div>'
+              ' EGP</b> <span>The price will not change at delivery.</span></div>' +
+              '<div class="btns" style="margin-top:8px"><button class="bacc" data-facc="' +
+              esc(o.id) +
+              '">Accept the price</button><button class="bdec" data-frej="' +
+              esc(o.id) +
+              '">Reject the price</button></div></div>'
             );
           }
           if (o.deliveryFee != null && o.appFee != null)
@@ -5922,6 +5982,48 @@
         }
 
         document.addEventListener("click", function (e) {
+          var fa = e.target && e.target.closest ? e.target.closest("[data-facc]") : null;
+          if (fa) {
+            var fid = fa.getAttribute("data-facc");
+            if (!fid || !ME) return;
+            fa.disabled = true;
+            B.acceptFee(fid)
+              .then(function () {
+                toast2(isAr() ? "تم قبول سعر التوصيل" : "Delivery price accepted");
+              })
+              .catch(function (x) {
+                fa.disabled = false;
+                toast2(
+                  (x && x.code) === "permission-denied"
+                    ? "Could not accept the price: no permission."
+                    : "Could not accept the price. Try again.",
+                );
+              });
+            return;
+          }
+          var fr = e.target && e.target.closest ? e.target.closest("[data-frej]") : null;
+          if (fr) {
+            var rid = fr.getAttribute("data-frej");
+            if (!rid || !ME) return;
+            fr.disabled = true;
+            B.rejectFee(rid)
+              .then(function () {
+                toast2(
+                  isAr()
+                    ? "تم رفض السعر، والأوردر رجع للتدوير"
+                    : "Price rejected. The order goes back to dispatch.",
+                );
+              })
+              .catch(function (x) {
+                fr.disabled = false;
+                toast2(
+                  (x && x.code) === "permission-denied"
+                    ? "Could not reject the price: no permission."
+                    : "Could not reject the price. Try again.",
+                );
+              });
+            return;
+          }
           var b = e.target && e.target.closest ? e.target.closest("[data-cancel]") : null;
           if (!b) return;
           var id = b.getAttribute("data-cancel");
@@ -7271,9 +7373,22 @@
           distKm(sh.pt[0], sh.pt[1], CK.lat, CK.lng).then(function (r) {
             if (q !== CK.seq) return;
             if (r.km > MAX_KM) {
+              /* v88: a far order is not refused. It becomes a quote order: the rider
+                 sees the distance and the goods, quotes the delivery price himself,
+                 and the customer accepts or rejects that price. */
+              CK.km = r.km;
+              CK.fare = null;
+              CK.mode = "quote";
+              $("dText").setAttribute("aria-pressed", "true");
+              $("dPin").setAttribute("aria-pressed", "false");
+              $("dErr").textContent = "";
               $("dFare").textContent =
-                "App fee: 15 EGP · Set your location to see the delivery price.";
-              $("dErr").textContent = "Too far for delivery (30 km max). Move the pin closer.";
+                "Far order (" +
+                r.km.toFixed(1) +
+                " km) · App fee: " +
+                APP_FEE +
+                " EGP · Delivery price pending: the rider sets it, and you accept or reject it.";
+              $("dGo").textContent = "Place order";
               return;
             }
             if (!/^Location found/.test($("dErr").textContent)) $("dErr").textContent = "";
