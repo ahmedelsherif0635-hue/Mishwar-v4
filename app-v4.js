@@ -6974,10 +6974,28 @@
         /* v4: a rider only gets an offer when the app knows where they are right now.
            Fresh = the last fix is younger than this. */
         var RIDER_FRESH_MS = 180000;
+        /* v4: a rider only receives offers from shops in the rider's own area.
+           The area is read from the rider's own location (nearest area centre),
+           so the rider never has to choose one. A rider with no fix is skipped,
+           and a stale fix is already skipped by RIDER_FRESH_MS above, so the area
+           is never guessed from an old position. */
+        function areaOf(lat, lng) {
+          var best = null,
+            bd = 1e9;
+          for (var i = 0; i < LIST.length; i++) {
+            var k = hav(lat, lng, LIST[i].lat, LIST[i].lon);
+            if (k < bd) {
+              bd = k;
+              best = LIST[i].id;
+            }
+          }
+          return best;
+        }
         function pickTop(riders, pt, excl, n) {
           var now = Date.now();
           /* no shop point, no distance, no nearest rider */
           if (!pt || typeof pt[0] !== "number" || typeof pt[1] !== "number") return [];
+          var shopArea = areaOf(pt[0], pt[1]);
           var cand = [];
           for (var i = 0; i < riders.length; i++) {
             var r = riders[i];
@@ -6985,6 +7003,7 @@
             if (excl && excl.indexOf(r.uid) >= 0) continue;
             if (typeof r.lat !== "number" || typeof r.lng !== "number") continue;
             if (now - (r.locAt || 0) >= RIDER_FRESH_MS) continue;
+            if (areaOf(r.lat, r.lng) !== shopArea) continue;
             cand.push({ uid: r.uid, d: hav(r.lat, r.lng, pt[0], pt[1]) });
           }
           cand.sort(function (a, b) {
