@@ -44,8 +44,17 @@ def extract_orders(data):
         return data
     if isinstance(data, dict):  # الحالة التانية: قاموس
         for key in ("orders", "data", "items"):  # بندور على المفتاح اللي فيه الطلبات
-            if key in data and isinstance(data[key], list):
-                return data[key]
+            value = data.get(key)
+            if isinstance(value, list):  # الطلبات متخزنة لستة
+                return value
+            if isinstance(value, dict):  # ملف النسخة الاحتياطية بيخزنها قاموس {معرّف: بيانات}
+                orders = []
+                for oid, doc in value.items():
+                    if isinstance(doc, dict):
+                        doc = dict(doc)
+                        doc.setdefault("id", oid)  # بنحط المعرّف جوه الطلب
+                        orders.append(doc)
+                return orders
     sys.exit("مش لاقي الطلبات جوه الملف. المتوقع لستة [ ] أو قاموس فيه مفتاح \"orders\".")
 
 
@@ -134,8 +143,8 @@ def main():
     args = parser.parse_args()
 
     orders = extract_orders(read_json(args.orders))  # قراءة الطلبات
-    if not orders:  # لو الملف فاضي
-        sys.exit("الملف فيه صفر طلب، مفيش حاجة نحللها.")
+    if not orders:  # لو الملف فاضي (مفيش طلبات لسه) — بنطلّع تقرير بأصفار بدل ما نوقف
+        print("ملاحظة: مفيش طلبات في الملف، التقرير هيطلع أصفار.")
     stats = analyze(orders)          # الحسابات
     report = build_report(stats)     # نص التقرير
 

@@ -1,0 +1,88 @@
+# =============================================================================
+#  daily-report.yml — التقرير اليومي التلقائي (مشروع مشوار)
+#  (c) Ahmed Elsherif
+# =============================================================================
+#  بيعمل إيه؟
+#    كل يوم الصبح بيشتغل لوحده على سيرفرات جيت هاب:
+#      1) بيعمل نسخة احتياطية من بيانات Firestore (سكربت 03)
+#      2) بيحلّل الطلبات ويطلّع تقرير (سكربت 01)
+#      3) بيحفظ التقرير في فولدر reports/ ويعمله commit في الريبو
+#
+#  ملاحظات مهمة:
+#    - مفتاح الخدمة (service account) بيتحفظ كـ Secret في إعدادات الريبو باسم
+#      FIREBASE_SERVICE_ACCOUNT، ومابيتكتبش في أي ملف هنا خالص.
+#    - النسخة الاحتياطية الخام فيها بيانات عملاء، فمابتترفعش على الريبو:
+#      بتتحفظ في فولدر مؤقت على السيرفر وبس، والتقرير (أرقام مجمّعة) هو اللي بيتحفظ.
+# =============================================================================
+
+name: daily-report
+
+# --- متى يشتغل ---------------------------------------------------------------
+on:
+  schedule:
+    # cron بيدق بتوقيت UTC. القاهرة = UTC+2، فـ 4 صباحًا UTC = 6 صباحًا بالقاهرة.
+    - cron: "0 4 * * *"
+  workflow_dispatch: {} # زر تشغيل يدوي من صفحة Actions (عشان التجربة)
+
+# --- الصلاحيات ---------------------------------------------------------------
+permissions:
+  contents: write # عشان يقدر يعمل commit للتقرير
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest # سيرفر لينكس مؤقت بتاع جيت هاب
+    steps:
+      # 1) ننزّل كود الريبو على السيرفر
+      - name: تنزيل الكود
+        uses: actions/checkout@v4
+
+      # 2) نثبّت بايثون
+      - name: تثبيت بايثون
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # 3) نثبّت المكتبة اللي بتتكلم مع Firestore
+      - name: تثبيت المكتبات
+        run: pip install --quiet google-cloud-firestore
+
+      # 4) نكتب مفتاح الخدمة في ملف مؤقت على السيرفر (من الـ Secret، مش من الريبو)
+      - name: تجهيز مفتاح الخدمة
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "السر FIREBASE_SERVICE_ACCOUNT مش موجود في إعدادات الريبو."
+            exit 1
+          fi
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          echo "تم تجهيز المفتاح."
+
+      # 5) نسخة احتياطية من Firestore (في فولدر مؤقت، مش في الريبو)
+      - name: نسخة احتياطية من Firestore
+        run: python scripts/03_daily_backup.py --key "$RUNNER_TEMP/sa.json" --out "$RUNNER_TEMP/backups"
+
+      # 6) تحليل الطلبات وكتابة التقرير في reports/
+      - name: تحليل الطلبات
+        run: |
+          DAY=$(date +%F)
+          mkdir -p reports
+          python scripts/01_order_analysis.py --orders "$RUNNER_TEMP/backups/mishwar-$DAY.json" --out "reports/report-$DAY.txt"
+
+      # 7) نمسح المفتاح من السيرفر مهما حصل (حتى لو خطوة قبله فشلت)
+      - name: مسح المفتاح
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"
+
+      # 8) نحفظ التقرير في الريبو
+      - name: حفظ التقرير
+        run: |
+          git config user.name "Ahmed Elsherif"
+          git config user.email "ahmedelsherif0635@gmail.com"
+          git add reports
+          if git diff --cached --quiet; then
+            echo "مفيش تغيير في التقرير."
+          else
+            git commit -m "تقرير يومي: $(date +%F)"
+            git push
+          fi
