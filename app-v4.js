@@ -4739,6 +4739,11 @@
                 f +
                 " EGP. The rider sets the delivery price.";
         }
+        function supNote() {
+          return localStorage.getItem("mw_lang") === "ar"
+            ? "لو حسّيت إن سعر التوصيل مش عادل، كلّم الدعم وهنحلّها معاك."
+            : "If the delivery price feels unfair, contact support and we will sort it out.";
+        }
         function feeBlock(o) {
           if (o.pricingMode === "quote" && o.deliveryFee == null)
             return '<div class="feeline">' + pendingQuoteText(o.appFee) + "</div>";
@@ -4772,7 +4777,10 @@
               FM(o.appFee) +
               " EGP · Total: " +
               gt(o) +
-              " EGP</div>"
+              " EGP</div>" +
+              '<div class="feeline" style="font-size:13px;opacity:.85">' +
+              supNote() +
+              "</div>"
             );
           if (
             o.deliveryFee != null &&
@@ -4785,7 +4793,10 @@
               o.deliveryFee +
               " EGP · Total: " +
               gt(o) +
-              " EGP</div>"
+              " EGP</div>" +
+              '<div class="feeline" style="font-size:13px;opacity:.85">' +
+              supNote() +
+              "</div>"
             );
           return "";
         }
@@ -7363,6 +7374,7 @@
           if (CK.mk) CK.mk.setOpacity(0);
           $("dFare").textContent =
             "App fee: 15 EGP · Delivery price pending. The rider sets the delivery price.";
+          if ($("dNote")) $("dNote").textContent = supNote();
           $("dGo").textContent = "Place order";
         }
         function calcFare() {
@@ -7392,6 +7404,7 @@
               tt +
               " EGP";
             $("dGo").textContent = "Place order (" + tt + " EGP)";
+            if ($("dNote")) $("dNote").textContent = supNote();
           });
         }
         function setPin(lat, lng, drag) {
