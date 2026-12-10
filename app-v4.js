@@ -4149,7 +4149,8 @@
                    The rules only allow the accept while the order is still offered to us
                    (or open/unassigned) with no rider on it, and a quote order only counts
                    once the rider's price is saved in the same write. */
-                var isQuote = o.pricingMode === "quote";
+                var isQuote =
+                  o.pricingMode === "quote" || (hasFee && num !== Number(o.deliveryFee));
                 var ours =
                   o.status === "offered"
                     ? (o.offeredTo || []).indexOf(ME.uid) >= 0
@@ -6496,13 +6497,24 @@
             }
             function fareLine(o) {
               if (o.pricingMode === "quote") return feeRow(o);
-              return o.deliveryFee != null
-                ? '<div class="feeline">Your fare: ' +
+              var calc =
+                o.deliveryFee != null
+                  ? '<div class="feeline">Calculated fare: ' +
                     o.deliveryFee +
                     " EGP · " +
                     (+o.distanceKm || 0).toFixed(1) +
                     " km</div>"
-                : "";
+                  : "";
+              return (
+                calc +
+                '<div class="feerow"><label>Your delivery price (EGP) - leave empty to take the calculated fare</label><input class="feein" type="number" inputmode="numeric" min="0" step="0.01" data-fid="' +
+                o.id +
+                '" placeholder="' +
+                (o.deliveryFee != null ? o.deliveryFee : "") +
+                '" value="' +
+                esc(feeDraft[o.id] || "") +
+                '"></div>'
+              );
             }
             function where(o) {
               return (
@@ -7082,13 +7094,14 @@
            and a stale fix is already skipped by RIDER_FRESH_MS above, so the area
            is never guessed from an old position. */
         function areaOf(lat, lng) {
+          var LS = (window.MWD && window.MWD.list) || [];
           var best = null,
             bd = 1e9;
-          for (var i = 0; i < LIST.length; i++) {
-            var k = hav(lat, lng, LIST[i].lat, LIST[i].lon);
+          for (var i = 0; i < LS.length; i++) {
+            var k = hav(lat, lng, LS[i].lat, LS[i].lon);
             if (k < bd) {
               bd = k;
-              best = LIST[i].id;
+              best = LS[i].id;
             }
           }
           return best;
@@ -7373,22 +7386,28 @@
           distKm(sh.pt[0], sh.pt[1], CK.lat, CK.lng).then(function (r) {
             if (q !== CK.seq) return;
             if (r.km > MAX_KM) {
-              /* v88: a far order is not refused. It becomes a quote order: the rider
-                 sees the distance and the goods, quotes the delivery price himself,
-                 and the customer accepts or rejects that price. */
+              /* v89: a far order is never refused and never left without a price.
+                 The delivery price is computed from the real distance with the same
+                 formula, no cap. The rider may quote a different price afterwards,
+                 and the customer accepts or rejects it. */
               CK.km = r.km;
-              CK.fare = null;
-              CK.mode = "quote";
-              $("dText").setAttribute("aria-pressed", "true");
-              $("dPin").setAttribute("aria-pressed", "false");
+              CK.est = r.est || !sh.real;
+              CK.fare = Math.max(FARE_MIN, Math.round(FARE_KM * r.km));
+              var tf = cartTotal() + CK.fare + APP_FEE;
               $("dErr").textContent = "";
               $("dFare").textContent =
-                "Far order (" +
+                "Delivery: " +
+                CK.fare +
+                " EGP (" +
                 r.km.toFixed(1) +
-                " km) · App fee: " +
+                " km" +
+                (CK.est ? ", estimate" : "") +
+                ") · App fee: " +
                 APP_FEE +
-                " EGP · Delivery price pending: the rider sets it, and you accept or reject it.";
-              $("dGo").textContent = "Place order";
+                " EGP · Total: " +
+                tf +
+                " EGP · Long distance: the rider may quote a different delivery price, and you accept or reject it.";
+              $("dGo").textContent = "Place order (" + tf + " EGP)";
               return;
             }
             if (!/^Location found/.test($("dErr").textContent)) $("dErr").textContent = "";
