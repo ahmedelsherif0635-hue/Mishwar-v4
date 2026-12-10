@@ -5550,10 +5550,21 @@
                 esc((x && x.message) || "error") +
                 "</div>";
             });
-          admStats(); // تحليلات الطلبات (بتقرأ reports/latest.txt)
-          admGroups(); // تحليل المسافات والتجميع (بيقرأ reports/latest-groups.txt)
+          admStats(); // تحليلات الطلبات (بتقرأ التقرير من Firestore)
+          admGroups(); // تحليل المسافات والتجميع (بيقرأ التحليل من Firestore)
         }
-        // --- تحليلات الطلبات: بتقرأ reports/latest.txt من نفس الريبو -------------
+        // --- قراءة التقرير من Firestore (مجموعة reports، مستند latest) ----------
+        // القراءة مسموحة للأدمن بس حسب قواعد Firestore.
+        function readReportDoc() {
+          if (!FB_ON || !Fire.db) return Promise.reject(new Error("Firestore not ready"));
+          return Fire.db.collection("reports").doc("latest").get().then(function (snap) {
+            if (!snap.exists) return { txt: "", groups: "", lm: null };
+            var d = snap.data() || {};
+            var ts = d.updatedAt && d.updatedAt.toDate ? d.updatedAt.toDate() : null;
+            return { txt: String(d.text || ""), groups: String(d.groupsText || ""), lm: ts ? ts.toISOString() : null };
+          });
+        }
+        // --- تحليلات الطلبات: بتقرأ تقرير اليوم من Firestore ---------------------
         function statsNum(v) {
           return v == null ? "—" : v;
         }
@@ -5588,17 +5599,12 @@
           if (!box) return;
           var ar = isAr();
           box.innerHTML = '<div class="none">' + (ar ? "بنقرأ آخر تقرير..." : "Loading the latest report...") + "</div>";
-          fetch("reports/latest.txt?t=" + Date.now(), { cache: "no-store" })
-            .then(function (r) {
-              if (!r.ok) throw new Error("HTTP " + r.status);
-              var lm = r.headers.get("last-modified");
-              return r.text().then(function (t) { return { txt: t, lm: lm }; });
-            })
+          readReportDoc()
             .then(function (res) {
               var d = parseLatestReport(res.txt);
               var empty = !String(res.txt || "").trim() || (d.count == null && !d.shops.length && !d.items.length && !d.hours.length);
               if (empty) {
-                box.innerHTML = '<div class="ordcard" style="max-width:none"><h4>' + (ar ? "تحليلات الطلبات" : "Order analytics") + "</h4><div>" + (ar ? "التقرير لسه مش موجود أو فاضي. أول ما التشغيل اليومي يكتب reports/latest.txt هتلاقي الأرقام هنا." : "The report is missing or empty. Once the daily run writes reports/latest.txt the numbers appear here.") + "</div></div>";
+                box.innerHTML = '<div class="ordcard" style="max-width:none"><h4>' + (ar ? "تحليلات الطلبات" : "Order analytics") + "</h4><div>" + (ar ? "التقرير لسه مش موجود أو فاضي. أول ما التشغيل اليومي يكتب التقرير هتلاقي الأرقام هنا." : "The report is missing or empty. Once the daily run writes the report the numbers appear here.") + "</div></div>";
                 return;
               }
               var stamp = res.lm ? new Date(res.lm) : new Date();
@@ -5625,7 +5631,7 @@
               box.innerHTML = '<div class="ordcard" style="max-width:none"><h4>' + (ar ? "تحليلات الطلبات" : "Order analytics") + "</h4><div>" + (ar ? "مش قادرين نقرأ التقرير دلوقتي (" : "Could not read the report (") + esc((e && e.message) || "error") + (ar ? "). جرّب تحديث الصفحة." : "). Try refreshing.") + "</div></div>";
             });
         }
-        // --- تحليل المسافات والتجميع: بيقرأ reports/latest-groups.txt ------------
+        // --- تحليل المسافات والتجميع: بيقرأ التحليل من Firestore ------------------
         function parseGroupsReport(txt) {
           var out = { withCoords: null, total: null, groups: null, multi: null, radius: null, list: [] };
           var lines = String(txt || "").split(/\r?\n/);
@@ -5657,17 +5663,13 @@
           if (!box) return;
           var ar = isAr();
           box.innerHTML = '<div class="none">' + (ar ? "بنقرأ تحليل المسافات..." : "Loading the distance report...") + "</div>";
-          fetch("reports/latest-groups.txt?t=" + Date.now(), { cache: "no-store" })
-            .then(function (r) {
-              if (!r.ok) throw new Error("HTTP " + r.status);
-              var lm = r.headers.get("last-modified");
-              return r.text().then(function (t) { return { txt: t, lm: lm }; });
-            })
+          readReportDoc()
+            .then(function (all) { return { txt: all.groups, lm: all.lm }; })
             .then(function (res) {
               var d = parseGroupsReport(res.txt);
               var empty = !String(res.txt || "").trim() || (d.groups == null && !d.list.length);
               if (empty) {
-                box.innerHTML = '<div class="ordcard" style="max-width:none"><h4>' + (ar ? "تحليل المسافات والتجميع" : "Distance & grouping") + "</h4><div>" + (ar ? "ملف التحليل لسه مش موجود أو فاضي. أول ما التشغيل اليومي يكتب reports/latest-groups.txt هتلاقي المجموعات هنا." : "The grouping report is missing or empty. Once the daily run writes reports/latest-groups.txt the groups appear here.") + "</div></div>";
+                box.innerHTML = '<div class="ordcard" style="max-width:none"><h4>' + (ar ? "تحليل المسافات والتجميع" : "Distance & grouping") + "</h4><div>" + (ar ? "ملف التحليل لسه مش موجود أو فاضي. أول ما التشغيل اليومي يكتب التحليل هتلاقي المجموعات هنا." : "The grouping report is missing or empty. Once the daily run writes the analysis the groups appear here.") + "</div></div>";
                 return;
               }
               var stamp = res.lm ? new Date(res.lm) : new Date();
