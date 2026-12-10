@@ -1,0 +1,23 @@
+{
+  "name": "Mishwar v4 (test)",
+  "short_name": "Mishwar v4",
+  "description": "Mishwar - Best Delivery Service",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#0a8f86",
+  "icons": [
+    {
+      "src": "https://ahmedelsherif0635-hue.github.io/Mishwar-v3/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "https://ahmedelsherif0635-hue.github.io/Mishwar-v3/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
