@@ -507,6 +507,27 @@
           "</text></svg>";
         return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
       }
+      /* =====================================================================
+         [v4] سجل المحلات — المصدر الوحيد لبيانات كل محل
+         البيانات نفسها في shops-data.js (ملف لوحده) عشان تتعدّل من غير ما نلمس الكود.
+         كل سجل: { nameAr, phone, image, app, lat, lng }
+         - lat/lng: إحداثيات المحل (دلوقتي وهمية، ولما تيجي الحقيقية بنستبدل الأرقام)
+         - phone: رقم واتساب المحل — هو نفسه الرقم اللي بيتبعت له في waLink
+         - image: لينك صورة المحل (فاضي = بنرسم لوجو بالحروف)
+         - app: لينك تطبيق المحل
+         ===================================================================== */
+      function shopRec(n) {
+        var m = window.MISHWAR_SHOPS || {};
+        return (n && m[n]) || null;
+      }
+      function shopPt(n) {
+        var r = shopRec(n);
+        return r && typeof r.lat === "number" && typeof r.lng === "number" ? [r.lat, r.lng] : null;
+      }
+      function shopImg(n, seed) {
+        var r = shopRec(n);
+        return (r && r.image) || catLogo(n, seed);
+      }
       function mwCap(pg, wrap) {
         var cards = wrap.querySelectorAll(".rest-card"),
           btn = pg.querySelector(".mw-more"),
@@ -6757,27 +6778,9 @@
    حساب المسافة وسعر التوصيل.
    --------------------------------------------------------------------- */
 
-        /* =====================================================================
-   [v4] سجل المحلات — المصدر الوحيد لبيانات كل محل
-   البيانات نفسها في shops-data.js (ملف لوحده) عشان تتعدّل من غير ما نلمس الكود.
-   كل سجل: { nameAr, phone, image, app, lat, lng }
-   - lat/lng: إحداثيات المحل (دلوقتي وهمية، ولما تيجي الحقيقية بنستبدل الأرقام)
-   - phone: رقم واتساب المحل — هو نفسه الرقم اللي بيتبعت له في waLink
-   - image: لينك صورة المحل (فاضي = بنرسم لوجو بالحروف)
-   - app: لينك تطبيق المحل
-   ===================================================================== */
-        function shopRec(n) {
-          var m = window.MISHWAR_SHOPS || {};
-          return (n && m[n]) || null;
-        }
-        function shopPt(n) {
-          var r = shopRec(n);
-          return r && typeof r.lat === "number" && typeof r.lng === "number" ? [r.lat, r.lng] : null;
-        }
-        function shopImg(n, seed) {
-          var r = shopRec(n);
-          return (r && r.image) || catLogo(n, seed);
-        }
+        /* [v4] بيانات المحلات بقت في shops-data.js (سجل لكل محل).
+           الدوال shopRec / shopPt / shopImg معرّفة فوق جنب catLogo، عشان الرسّام
+           (buildCats) والتطبيق (waLink / ckShop) الاتنين يشوفوها. */
         var FARE_KM = 15,
           FARE_MIN = 15,
           APP_FEE = 15,
