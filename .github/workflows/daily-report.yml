@@ -6,7 +6,9 @@
 #    كل يوم الصبح بيشتغل لوحده على سيرفرات جيت هاب:
 #      1) بيعمل نسخة احتياطية من بيانات Firestore (سكربت 03)
 #      2) بيحلّل الطلبات ويطلّع تقرير (سكربت 01)
-#      3) بيحفظ التقرير في فولدر reports/ ويعمله commit في الريبو
+#      3) بيحفظ التقرير في فولدر reports/ ويعمله commit في الريبو:
+#         - reports/report-YYYY-MM-DD.txt (تقرير اليوم بتاريخه)
+#         - reports/latest.txt (نفس التقرير باسم ثابت، عشان يبقى فيه لينك واحد دايم)
 #
 #  ملاحظات مهمة:
 #    - مفتاح الخدمة (service account) بيتحفظ كـ Secret في إعدادات الريبو باسم
@@ -75,6 +77,7 @@ jobs:
           DAY=$(date +%F)
           mkdir -p reports
           python scripts/01_order_analysis.py --orders "$RUNNER_TEMP/backups/mishwar-$DAY.json" --out "reports/report-$DAY.txt"
+          cp "reports/report-$DAY.txt" reports/latest.txt # نسخة باسم ثابت: reports/latest.txt
 
       # 7) نمسح المفتاح من السيرفر مهما حصل (حتى لو خطوة قبله فشلت)
       - name: مسح المفتاح
