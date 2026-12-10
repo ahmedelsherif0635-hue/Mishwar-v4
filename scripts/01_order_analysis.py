@@ -72,7 +72,10 @@ def order_hour(order):
         return datetime.fromtimestamp(raw).hour
     text = str(raw).replace("Z", "+00:00")  # نص ISO، بنشيل Z ونحوّلها لتوقيت مفهوم
     try:
-        return datetime.fromisoformat(text).hour
+        dt = datetime.fromisoformat(text)
+        if dt.tzinfo is not None:  # التاريخ جاي بتوقيت UTC، فبنحوّله لتوقيت الجهاز (القاهرة)
+            dt = dt.astimezone()
+        return dt.hour
     except ValueError:  # لو الصيغة غريبة، بنتجاهلها بدل ما السكربت يقع
         return None
 
