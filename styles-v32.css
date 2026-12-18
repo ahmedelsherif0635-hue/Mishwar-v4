@@ -4593,3 +4593,38 @@
       .dish-grid.real-shop .dimg {
         background: #f1ece3;
       }
+      /* ===== v32: الصورة بنسبتها الطبيعية — مفيش كادر ثابت ولا فراغ على الجنب ===== */
+      .pdp.pdp-ar .big {
+        height: auto !important;
+        aspect-ratio: auto !important;
+        background: transparent !important;
+        border-radius: 22px;
+        overflow: hidden;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+      }
+      .pdp.pdp-ar .big .ph {
+        position: relative !important;
+        inset: auto !important;
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        background: transparent !important;
+      }
+      .pdp.pdp-ar .big .ph .ph-fg {
+        position: relative !important;
+        inset: auto !important;
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        object-fit: cover;
+      }
+      /* الكروت: كادر بنسبة الصورة نفسها (4:5) عشان مفيش فراغ ولا قص */
+      .dish-grid.real-shop .dish .dimg {
+        aspect-ratio: 4 / 5;
+        height: auto !important;
+        background: transparent;
+      }
+      .dish-grid.real-shop .dish .dimg .ph-fg {
+        object-fit: cover;
+        object-position: center;
+      }
