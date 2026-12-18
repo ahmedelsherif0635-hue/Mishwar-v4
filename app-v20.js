@@ -10377,6 +10377,8 @@
     if (!im || im.getAttribute("data-mwlg")) return;
     var src = im.getAttribute("src") || "";
     if (!/\.png$/i.test(src)) return;
+    /* بس الصور اللي عندها نسخة WebP فعلًا */
+    if (!/^images\/shops\//.test(src) && !/^images\/b[1-6]\.png$/i.test(src)) return;
     im.setAttribute("data-mwlg", "1");
     im.addEventListener("error", function () {
       this.removeAttribute("data-mwlg");
