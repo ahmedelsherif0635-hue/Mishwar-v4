@@ -1224,6 +1224,38 @@
     
     <script src="shops-data.js"></script>
     <script src="firebase-config.js"></script>
-    <script src="app-v20.js?v=24"></script>
-  </body>
+    <script src="app-v20.js?v=25"></script>
+  <script>
+      /* تحديث تلقائي: أي متصفح عنده نسخة قديمة يجيب الجديدة لوحده */
+      (function () {
+        if (!("serviceWorker" in navigator) || location.protocol.indexOf("http") !== 0) return;
+        var V = "sw.js?v=5";
+        navigator.serviceWorker
+          .register(V)
+          .then(function (reg) {
+            try { reg.update(); } catch (e) {}
+            reg.addEventListener("updatefound", function () {
+              var nw = reg.installing;
+              if (!nw) return;
+              nw.addEventListener("statechange", function () {
+                if (nw.state === "installed") {
+                  try { nw.postMessage({ type: "SKIP_WAITING" }); } catch (e) {}
+                }
+              });
+            });
+          })
+          .catch(function () {});
+        var done = false;
+        navigator.serviceWorker.addEventListener("controllerchange", function () {
+          if (done) return;
+          done = true;
+          try {
+            if (sessionStorage.getItem("sw-reloaded") === "1") return;
+            sessionStorage.setItem("sw-reloaded", "1");
+          } catch (e) {}
+          location.reload();
+        });
+      })();
+    </script>
+</body>
 </html>

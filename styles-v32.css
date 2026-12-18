@@ -4416,7 +4416,8 @@
         inset: 0;
         width: 100%;
         height: 100%;
-        object-fit: contain;
+        object-fit: cover;
+        object-position: center;
       }
 
       /* ===== v26: صورة الصنف في السلة بنسبتها الصح ===== */
@@ -4564,4 +4565,18 @@
       }
       .pdp.pdp-ar .big > span:first-child {
         animation: none !important;
+      }
+      /* ===== v30: صورة بلون هادي ومقاس ثابت لحد ما تتحمّل، وتظهر مرة واحدة ===== */
+      .ph {
+        background: #f1ece3;
+      }
+      .ph img {
+        opacity: 0;
+      }
+      .ph img.ld {
+        opacity: 1;
+        transition: opacity 0.25s ease;
+      }
+      .dish-grid.real-shop .dimg {
+        background: #f1ece3;
       }
