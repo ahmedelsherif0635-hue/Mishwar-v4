@@ -1239,7 +1239,7 @@
           s.b.cs +
           '"><img class="lg" src="' +
           s.logo +
-          '" loading="lazy" decoding="async"><h3>' +
+          '" loading="eager" decoding="sync"><h3>' +
           esc(s.name) +
           "</h3><p>" +
           esc(s.sub) +
@@ -1523,6 +1523,12 @@
           return a + FM(c.qty * c.price);
         }, 0);
       }
+      /* v26: صورة الصنف في السلة — الصورة الأصلية مصغّرة بنسبتها، مش ممدودة */
+      function cartThumb(c) {
+        var m = /<img[^>]+src="([^"]+)"/i.exec((c && c.emoji) || "");
+        if (m) return '<img class="ci-thumb" src="' + m[1] + '" alt="" loading="eager" decoding="sync">';
+        return (c && c.emoji) || "";
+      }
       function drawCart(bump) {
         cartSave();
         var n = cartCount(),
@@ -1546,7 +1552,7 @@
             '<div class="ci"><div class="e" style="background:' +
             c.bg +
             '">' +
-            c.emoji +
+            cartThumb(c) +
             '</div><div class="t">' +
             esc(c.name) +
             "<small>" +
@@ -2883,6 +2889,15 @@
           }
           paintBars();
         }
+        /* v26: القايمة بتتغيّر في نفس اللحظة — كل كارت محل بيتخفي لو مش في المدينة المختارة */
+        function filterCards() {
+          var cards = document.querySelectorAll(".rest-card[data-shop]");
+          for (var i = 0; i < cards.length; i++) {
+            var s = SHOPS[parseInt(cards[i].getAttribute("data-shop"), 10)];
+            if (!s) continue;
+            cards[i].style.display = s.district === cur ? "" : "none";
+          }
+        }
         function set(id, byUser) {
           if (!byId(id)) return;
           cur = id;
@@ -2890,12 +2905,17 @@
           ss("mw_dist", id);
           if (byUser) ss("mw_dist_user", "1");
           order();
+          filterCards();
           var h = decodeURIComponent(location.hash || "");
           if (h.indexOf("#/search") === 0 && typeof renderSearch === "function") {
             var q = h.indexOf("/", 2) > -1 ? h.slice(9) : "";
             renderSearch(q);
           }
           document.dispatchEvent(new CustomEvent("mwdistrict", { detail: id }));
+          /* v26: القايمة تتغيّر في نفس اللحظة، وأي رسم بعد كده يفضل مقيّد بالمدينة */
+          filterCards();
+          setTimeout(filterCards, 60);
+          setTimeout(filterCards, 300);
         }
         function mapFor(lat, lon, zoomBox) {
           var b = zoomBox || 0.12;
@@ -3097,6 +3117,15 @@
               return;
             }
             if (t.id === "distx" || t.id === "distm") closeModal();
+          });
+          /* v26: كل ما الصفحة تتغيّر نعيد تطبيق فلتر المدينة كام مرة، لأن الصفحة
+             بترسم كروتها بعد الانتقال. */
+          window.addEventListener("hashchange", function () {
+            [30, 150, 350, 700, 1200].forEach(function (ms) {
+              setTimeout(function () {
+                try { filterCards(); } catch (e) {}
+              }, ms);
+            });
           });
           if (!ls("mw_dist_user")) {
             setTimeout(function () {
