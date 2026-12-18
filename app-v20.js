@@ -10373,9 +10373,24 @@
     }, { once: true });
     im.src = webp;
   }
+  function upLogo(im) {
+    if (!im || im.getAttribute("data-mwlg")) return;
+    var src = im.getAttribute("src") || "";
+    if (!/\.png$/i.test(src)) return;
+    im.setAttribute("data-mwlg", "1");
+    im.addEventListener("error", function () {
+      this.removeAttribute("data-mwlg");
+      this.src = src;
+    }, { once: true });
+    im.src = src.replace(/\.png$/i, ".webp");
+  }
   function scan(root) {
-    var list = (root || document).querySelectorAll ? (root || document).querySelectorAll("img.ph-fg") : [];
+    var scope = root || document;
+    if (!scope.querySelectorAll) return;
+    var list = scope.querySelectorAll("img.ph-fg");
     for (var i = 0; i < list.length; i++) up(list[i]);
+    var logos = scope.querySelectorAll(".rest-card img.lg");
+    for (var j = 0; j < logos.length; j++) upLogo(logos[j]);
   }
   if (document.readyState !== "loading") scan(document);
   else document.addEventListener("DOMContentLoaded", function () { scan(document); });
@@ -10386,6 +10401,7 @@
         var n = added[j];
         if (n.nodeType !== 1) continue;
         if (n.matches && n.matches("img.ph-fg")) up(n);
+        else if (n.matches && n.matches(".rest-card img.lg")) upLogo(n);
         else if (n.querySelectorAll) scan(n);
       }
     }
