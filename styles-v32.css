@@ -4430,3 +4430,19 @@
         display: block;
         border-radius: inherit;
       }
+
+      /* ===== v27: سطر السلة يفضل جوه الدرج — الاسم بيلف، وأزرار الكمية ثابتة ===== */
+      .ci .t {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .ci .q {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        direction: ltr;
+      }
+      .ci .q button {
+        flex: none;
+      }
