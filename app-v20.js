@@ -2222,12 +2222,94 @@
           pg = document.getElementById("item-out");
         var bk = document.getElementById("item-back");
         bk.setAttribute("href", "#/shop/" + s.id);
-        bk.innerHTML = "&larr; Back to " + esc(s.name);
+        bk.innerHTML = /abu basel/i.test(s.name)
+          ? "&larr; رجوع إلى أبو باسل السوري"
+          : "&larr; Back to " + esc(s.name);
         var lines = DESC[s.theme] || [
           "Prepared fresh by " + s.name,
           "Quality checked before delivery",
           "Sample product for preview",
         ];
+        /* v28: صفحة الصنف بالعربي لمحل أبو باسل — نفس التصميم، نصوص ومحاذاة RTL */
+        if (/abu basel/i.test(s.name)) {
+          var sAr = (shopRec(s.name) || {}).nameAr || s.name;
+          var bk2 = document.getElementById("shop-back");
+          if (bk2) bk2.innerHTML = "&larr; رجوع إلى " + esc(sAr);
+          var mins = (s.sub.split("·")[1] || "25-35 min")
+            .replace(/\s*min\s*/i, "")
+            .trim();
+          var RLM = "\u200F";
+          var arLines = [
+            RLM + "يُحضَّر طازجاً في " + sAr,
+            RLM + "يتم فحص الجودة قبل التوصيل",
+            RLM + "وقت التوصيل: " + mins + " دقيقة",
+          ];
+          var ha =
+            '<style>.fx2{display:none!important}</style><div class="pdp pdp-ar" style="' +
+            bstyle(s) +
+            '"><div class="big" style="background:' +
+            dishBg(s, d) +
+            '"><span>' +
+            d.emoji +
+            "</span></div><div><div class=\"pdp-from\">زيارة متجر <b>" +
+            esc(sAr) +
+            "</b></div><h1>" +
+            esc(d.name) +
+            '</h1><div class="rt">' +
+            RLM +
+            q.r +
+            " <span class=\"st1\">★</span> · " +
+            fmtn(q.n) +
+            " تقييم</div>" +
+            (q.best ? '<span class="badge">الأكثر مبيعاً</span>' : "") +
+            '<hr style="border:none;border-top:1px solid #e3e3e3;margin:10px 0"><div class="price">' +
+            RLM +
+            d.price +
+            " جنيه</div><ul><li>" +
+            arLines.join("</li><li>") +
+            '</li></ul><div style="color:#888;font-size:12px">منتج تجريبي بغرض العرض.</div></div><div class="buybox"><div class="price">' +
+            RLM +
+            d.price +
+            " جنيه</div><div style=\"font-size:13px;margin-top:6px\">الكمية: <select id=\"qtysel\"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div><button class=\"b1\" data-addq=\"" +
+            s.id +
+            "/" +
+            idx +
+            '">أضف إلى السلة</button><button class="b2" data-buy="' +
+            s.id +
+            "/" +
+            idx +
+            '">اشترِ الآن</button><small>يبيعه ' +
+            esc(sAr) +
+            "<br>التوصيل من مشوار</small></div></div>";
+          ha +=
+            '<div class="rowt">المزيد من ' +
+            esc(sAr) +
+            '</div><div class="dish-grid stagger real-shop" style="' +
+            bstyle(s) +
+            '">';
+          var na = 0;
+          s.dishes.forEach(function (x, i) {
+            if (i !== idx && na < 4) {
+              ha += dishHTML(s, x, na);
+              na++;
+            }
+          });
+          ha += "</div>";
+          pg.innerHTML = ha;
+          var othA = [];
+          SHOPS.forEach(function (t) {
+            if (t.cat === s.cat && t.id !== s.id) othA.push(t);
+          });
+          othA.sort(function (a, b) {
+            return hash(a.name + s.name) - hash(b.name + s.name);
+          });
+          var oa = "";
+          othA.slice(0, 3).forEach(function (t) {
+            oa += shopCardHTML(t, 0);
+          });
+          if (oa) pg.innerHTML += '<div class="rowt">محلات تانية</div><div class="cat-grid">' + oa + "</div>";
+          return;
+        }
         var h =
           '<div class="pdp" style="' +
           bstyle(s) +
