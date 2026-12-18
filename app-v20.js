@@ -1,6 +1,6 @@
 
       /* =====================================================================
-   مشوار — Mishwar
+   مشوار — Mishwar
    موقع توصيل الطلبات (مطاعم، حلويات، كافيهات، بقالة، صيدليات)
    من تصميم وبرمجة: Ahmed Elsherif
    ---------------------------------------------------------------------
@@ -163,6 +163,7 @@
         ],
       };
       var SHOPMAP = [
+        [/abu basel|أبو باسل/i, "syrian"],
         [/tabali|sobhy|grill/i, "grill"],
         [/heart attack|mcdonald|hardee/i, "burger"],
         [/abu tarek/i, "koshary"],
@@ -508,11 +509,11 @@
         return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
       }
       /* =====================================================================
-         [v4] سجل المحلات — المصدر الوحيد لبيانات كل محل
+         [v4] سجل المحلات — المصدر الوحيد لبيانات كل محل
          البيانات نفسها في shops-data.js (ملف لوحده) عشان تتعدّل من غير ما نلمس الكود.
          كل سجل: { nameAr, phone, image, app, lat, lng }
          - lat/lng: إحداثيات المحل (دلوقتي وهمية، ولما تيجي الحقيقية بنستبدل الأرقام)
-         - phone: رقم واتساب المحل — هو نفسه الرقم اللي بيتبعت له في waLink
+         - phone: رقم واتساب المحل — هو نفسه الرقم اللي بيتبعت له في waLink
          - image: لينك صورة المحل (فاضي = بنرسم لوجو بالحروف)
          - app: لينك تطبيق المحل
          ===================================================================== */
@@ -602,6 +603,45 @@
           for (j = 0; j < c.shops.length; j++) arMap[c.shops[j][0]] = c.shops[j][1];
         }
         for (var ek in EXTRA_AR) arMap[ek] = EXTRA_AR[ek];
+
+        /* ---- أبو باسل السوري: منيو حقيقي، صورة لكل صنف، والسعر كما هو مطبوع ---- */
+        DISHES.syrian = [];
+        (function () {
+          var SY = [
+            ["ساندوتش شاورما — لارج", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-sandawish-shawarma.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-sandawish-shawarma.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 80, 50, "ساندوتش شاورما — لارج"],
+            ["ساندوتش شاورما — إكس لارج", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-sandawish-shawarma.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-sandawish-shawarma.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 90, 50, "ساندوتش شاورما — إكس لارج"],
+            ["وجبة شاورما عربي — سنجل (6 قطع)", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-shawarma-arabi-meal.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-shawarma-arabi-meal.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 115, 50, "وجبة شاورما عربي — سنجل (6 قطع)"],
+            ["وجبة شاورما عربي — دبل (12 قطعة)", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-shawarma-arabi-meal.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-shawarma-arabi-meal.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 190, 50, "وجبة شاورما عربي — دبل (12 قطعة)"],
+            ["فطيرة شاورما", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-fatera-extra.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-fatera-extra.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 140, 50, "فطيرة شاورما"],
+            ["ماريا شاورما", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-maria-shawarma-1.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-maria-shawarma-1.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 115, 50, "ماريا شاورما"],
+            ["فتة شاورما — ميني", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-fattet-shawarma.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-fattet-shawarma.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 100, 50, "فتة شاورما — ميني"],
+            ["فتة شاورما — لارج", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-fattet-shawarma.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-fattet-shawarma.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 120, 50, "فتة شاورما — لارج"],
+            ["فتة شاورما — إكس لارج", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-fattet-shawarma.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-fattet-shawarma.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 130, 50, "فتة شاورما — إكس لارج"],
+            ["فتة شاورما — جامبو", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-fattet-shawarma.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-fattet-shawarma.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 165, 50, "فتة شاورما — جامبو"],
+            ["فتة فاهيتا — ميني", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-fattet-fahita.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-fattet-fahita.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 100, 50, "فتة فاهيتا — ميني"],
+            ["فتة فاهيتا — لارج", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-fattet-fahita.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-fattet-fahita.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 120, 50, "فتة فاهيتا — لارج"],
+            ["فتة فاهيتا — إكس لارج", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-fattet-fahita.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-fattet-fahita.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 130, 50, "فتة فاهيتا — إكس لارج"],
+            ["فتة فاهيتا — جامبو", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-fattet-fahita.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-fattet-fahita.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 165, 50, "فتة فاهيتا — جامبو"],
+            ["بيتزا مشكل جبن — صغير", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-pizza-mix-cheese.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-pizza-mix-cheese.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 125, 50, "بيتزا مشكل جبن — صغير"],
+            ["بيتزا مشكل جبن — كبير", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-pizza-mix-cheese.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-pizza-mix-cheese.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 150, 50, "بيتزا مشكل جبن — كبير"],
+            ["بيتزا سجق — صغير", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-pizza-sogok.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-pizza-sogok.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 145, 50, "بيتزا سجق — صغير"],
+            ["بيتزا سجق — كبير", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-pizza-sogok.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-pizza-sogok.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 175, 50, "بيتزا سجق — كبير"],
+            ["بيتزا بسطرمة — صغير", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-pizza-basturma.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-pizza-basturma.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 145, 50, "بيتزا بسطرمة — صغير"],
+            ["بيتزا بسطرمة — كبير", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-pizza-basturma.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-pizza-basturma.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 170, 50, "بيتزا بسطرمة — كبير"],
+            ["بيتزا ميكس شاورما وشيش — صغير", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-pizza-abu-basel.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-pizza-abu-basel.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 180, 50, "بيتزا ميكس شاورما وشيش — صغير"],
+            ["بيتزا ميكس شاورما وشيش — كبير", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-pizza-abu-basel.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-pizza-abu-basel.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 200, 50, "بيتزا ميكس شاورما وشيش — كبير"],
+            ["ساندوتش بانيه", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-sandawish-baniah-crispy.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-sandawish-baniah-crispy.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 95, 50, "ساندوتش بانيه"],
+            ["ساندوتش كريسبي", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-sandawish-baniah-crispy.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-sandawish-baniah-crispy.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 95, 50, "ساندوتش كريسبي"],
+            ["ساندوتش فاهيتا", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-sandawish-fahita.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-sandawish-fahita.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 95, 50, "ساندوتش فاهيتا"],
+            ["بشاميل شاورما — صغير", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-bechamel-shawarma.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-bechamel-shawarma.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 90, 50, "بشاميل شاورما — صغير"],
+            ["بشاميل شاورما — كبير", "</span><span class=\"ph\"><img class=\"ph-bg\" src=\"images/shops/abu-basel-photo-bechamel-shawarma.jpg\" alt=\"\" aria-hidden=\"true\" loading=\"lazy\" decoding=\"async\"><img class=\"ph-fg\" src=\"images/shops/abu-basel-photo-bechamel-shawarma.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"></span><span>", 120, 50, "بشاميل شاورما — كبير"],
+          ];
+          for (var si = 0; si < SY.length; si++) {
+            DISHES.syrian.push([SY[si][0], SY[si][1], SY[si][2], SY[si][3]]);
+            dishMap[SY[si][0]] = SY[si][4];
+          }
+        })();
+
         window.MW_CATS_AR = { ar: arMap, type: typeMap, dish: dishMap };
         if (window.mishwarAR) window.mishwarAR(window.MW_CATS_AR);
 
@@ -684,6 +724,7 @@
    ‏3) أسامي المناطق الجديدة بالعربي.
    ===================================================================== */
       var EXTRA_AR = {
+        "Abu Basel Syrian": "أبو باسل السوري",
         "Kafr El Sheikh": "كفر الشيخ",
         Tanta: "طنطا",
         Alexandria: "الإسكندرية",
@@ -695,6 +736,7 @@
           "بنوصل في أبو حمص ودمنهور وكفر الدوار وكفر الشيخ وطنطا والإسكندرية.",
       };
       var SHOP_AR_SEARCH = {
+        "Abu Basel Syrian": "أبو باسل السوري",
         Tabali: "الطبلي",
         "Heart Attack": "هارت اتاك",
         "Abu Tarek": "ابو طارق",
@@ -824,6 +866,7 @@
       }
 
       var COLORS = {
+        "Abu Basel Syrian": "#9E1612",
         Tabali: "#684335",
         "Heart Attack": "#f38922",
         "Abu Tarek": "#010097",
@@ -1014,10 +1057,11 @@
             var name = cards[i].querySelector("h3").textContent;
             var sub = cards[i].querySelector("p").textContent;
             var theme = themeFor(cat, name);
-            var mult = 0.9 + (hash(name) % 25) / 100;
+            var real = /abu basel/i.test(name);
+            var mult = real ? 1 : 0.9 + (hash(name) % 25) / 100;
             var base = DISHES[theme],
               list = [];
-            var rot = hash(name) % base.length;
+            var rot = real ? 0 : hash(name) % base.length;
             for (var k = 0; k < base.length; k++) {
               var d = base[(k + rot) % base.length];
               list.push({
@@ -1222,7 +1266,7 @@
           bstyle(s) +
           '"><div class="shop-head"><img src="' +
           s.logo +
-          '" loading="lazy" decoding="async"><div><h2>' +
+          '" loading="eager" decoding="sync"><div><h2>' +
           esc(s.name) +
           "</h2><p>" +
           esc(s.sub) +
@@ -1881,8 +1925,11 @@
       }
       function dishHTML(s, d, i) {
         var q = rate(s, d);
+        var noImg = /abu basel/i.test(s.name) && !d.emoji;
         return (
-          '<div class="dish" data-item="' +
+          '<div class="dish' +
+          (noImg ? " noimg" : "") +
+          '" data-item="' +
           s.id +
           "/" +
           dIdx(s, d) +
@@ -1894,11 +1941,15 @@
           s.b.c2 +
           ";--bs:" +
           s.b.cs +
-          '"><div class="dimg" style="background:' +
-          dishBg(s, d) +
-          '"><span>' +
-          d.emoji +
-          '</span></div><div class="dbody">' +
+          '">' +
+          (noImg
+            ? ""
+            : '<div class="dimg" style="background:' +
+              dishBg(s, d) +
+              '"><span>' +
+              d.emoji +
+              "</span></div>") +
+          '<div class="dbody">' +
           (q.best
             ? '<span class="badge" style="background:' + s.b.c2 + '">Best seller</span>'
             : "") +
@@ -2085,6 +2136,8 @@
         bk.setAttribute("href", "#/" + s.cat);
         bk.innerHTML = "&larr; Back to " + CATNAME[s.cat];
         var sr = Math.round((4 + (hash(s.name) % 10) / 10) * 10) / 10;
+        var isRealShop = /abu basel/i.test(s.name);
+        var dishCount = s.dishes.length;
         var list = s.dishes.slice();
         if (SHOPSORT === "pa")
           list.sort(function (a, b) {
@@ -2103,7 +2156,7 @@
           bstyle(s) +
           '"><div class="shop-head"><img src="' +
           s.logo +
-          '" loading="lazy" decoding="async"><div><h2>' +
+          '" loading="eager" decoding="sync"><div><h2>' +
           esc(s.name) +
           "</h2><p>" +
           esc(s.sub) +
@@ -2113,10 +2166,12 @@
           sr +
           " · " +
           fmtn(200 + (hash(s.name) % 4000)) +
-          ' ratings</em></div></div></div><div class="sample-note">Sample menu with made-up dishes and prices, for preview only.</div></div>';
+          ' ratings</em></div></div></div>' +
+          (isRealShop ? "" : '<div class="sample-note">Sample menu with made-up dishes and prices, for preview only.</div>') +
+          '</div>';
         h +=
           '<div class="shopbar"><span>' +
-          list.length +
+          dishCount +
           ' items</span><span>Sort by <select id="shopsort"><option value="rel">Featured</option><option value="pa"' +
           (SHOPSORT === "pa" ? " selected" : "") +
           '>Price: low to high</option><option value="pd"' +
@@ -2124,7 +2179,12 @@
           '>Price: high to low</option><option value="rt"' +
           (SHOPSORT === "rt" ? " selected" : "") +
           ">Avg. customer review</option></select></span></div>";
-        h += '<div class="dish-grid stagger" style="' + bstyle(s) + '">';
+        h +=
+          '<div class="dish-grid stagger' +
+          (isRealShop ? " real-shop" : "") +
+          '" style="' +
+          bstyle(s) +
+          '">';
         list.forEach(function (d, i) {
           h += dishHTML(s, d, i);
         });
@@ -2561,6 +2621,7 @@
         ];
         /* Put a shop in a district by name, for example: 'Tabali':'damanhur'. Shops not listed are spread evenly by order. */
         var SHOP_DISTRICT = {
+          "Abu Basel Syrian": "abu-humus",
           "Tabali": "abu-humus",
           "Heart Attack": "damanhur",
           "Abu Tarek": "kafr-el-dawwar",
@@ -4528,12 +4589,17 @@
           canceled: "Order canceled",
           payment_failed: "Payment not confirmed",
         };
+        /* v25: سطر الأصناف بلوك RTL، كل صنف معزول، عشان الكمية والاسم يقرأوا صح من اليمين. */
         function itemsTxt(o) {
-          return (o.items || [])
-            .map(function (i) {
-              return i.qty + "x " + esc(i.name);
-            })
-            .join(", ");
+          return (
+            '<span dir="rtl" style="display:block;text-align:right">' +
+            (o.items || [])
+              .map(function (i) {
+                return '<bdi dir="rtl">' + i.qty + " × " + esc(i.name) + "</bdi>";
+              })
+              .join(" · ") +
+            "</span>"
+          );
         }
         var lastMy = [];
 
@@ -4871,35 +4937,54 @@
             ordTable(dl, false)
           );
         }
+        /* v25: رسالة المحل — اسم المحل، كود الأوردر، والأصناف بس. */
+        function waLabel(o, sn) {
+          var nm = (shopRec(sn) || {}).nameAr || sn;
+          return shopsOf(o).length > 1
+            ? "ابعت رسالة لـ " + nm + " على واتساب"
+            : "ابعت رسالة للمطعم على واتساب";
+        }
+        /* كود قصير للأوردر، نفس الكود عند المندوب وفي رسالة المحل */
+        function waOrderCode(o) {
+          var id = String((o && o.id) || "").replace(/[^0-9A-Za-z]/g, "");
+          if (id.length >= 4) return id.slice(-4).toUpperCase();
+          var seed = ((o && o.createdAt) || 0) + ((o && o.total) || 0);
+          return String(1000 + (seed % 9000));
+        }
+        function waShopNames(o) {
+          return shopsOf(o)
+            .map(function (sn) {
+              return (shopRec(sn) || {}).nameAr || sn;
+            })
+            .join(" + ");
+        }
+        function waMoney(n) {
+          return Math.floor(Number(n) || 0);
+        }
         function waLink(o, shop) {
-          var items = (o.items || [])
-            .filter(function (i) {
-              return i.shop === shop;
-            })
-            .map(function (i) {
-              return "- " + i.qty + "x " + i.name;
-            })
-            .join("\n");
-          var id = String(o.id).slice(-5);
-          var txt =
-            "طلب جديد من مشوار #" +
-            id +
-            "\nNew Mishwar order #" +
-            id +
-            "\n" +
-            items +
-            "\n\nمن فضلكم جهزوا الطلب، المندوب " +
-            (o.riderName || "") +
-            " جاي يستلمه" +
-            (o.riderPhone ? " (" + o.riderPhone + ")" : "") +
-            ".\nPlease prepare the order. Rider " +
-            (o.riderName || "") +
-            " is coming to collect it.";
+          var rec = shopRec(shop) || {},
+            /* رسالة المحل: اسم المحل والأصناف بس. مفيش إجمالي ولا وقت ولا عنوان
+               ولا تليفون — دي حاجات المندوب مش المحل. */
+            lines = [
+              "\u200Fطلب جديد من " +
+                (rec.nameAr || shop) +
+                " — أوردر " +
+                "\u2066#" + waOrderCode(o) + "\u2069",
+              "",
+            ];
+          (o.items || []).forEach(function (i) {
+            if (i.shop !== shop) return;
+            var lt = waMoney(i.qty * i.price);
+            /* RLM في أول السطر عشان الكمية تفضل في الأول على اليمين في واتساب */
+            lines.push(
+              "\u200F" + i.qty + " × " + i.name + " — " + lt + " جنيه",
+            );
+          });
           return (
             "https://wa.me/" +
-            (((shopRec(shop) || {}).phone) || "").replace(/\D/g, "") +
+            (((rec.phone) || "").replace(/\D/g, "")) +
             "?text=" +
-            encodeURIComponent(txt)
+            encodeURIComponent(lines.join("\n"))
           );
         }
         function shopsOf(o) {
@@ -5240,7 +5325,7 @@
             '<table class="admtbl"><tr><th>Rider</th><th>Orders</th><th>Orders value</th><th>Delivery fees</th><th>Cash owed to Ahmed</th></tr>' +
             (rows || '<tr><td colspan="5">No delivered orders this month.</td></tr>') +
             "</table>" +
-            '<h3 class="sec-title" style="margin-top:24px">Rider money — every delivered order</h3>' +
+            '<h3 class="sec-title" style="margin-top:24px">Rider money — every delivered order</h3>' +
             '<p style="font-family:Arial,sans-serif;color:#06655f;font-size:13px;line-height:1.7">' + (isAr() ? "فلوس التوصيل بتتحصل كاش من العميل للمندوب عند الباب، ومش بتعدّي على محفظة أحمد. في أوردرات فودافون كاش العميل بيحوّل قيمة الطلب + عمولة 15 جنيه بس، من غير التوصيل. المندوب بيدفع لأحمد قيمة الطلب + العمولة في أوردرات الكاش، وبيحتفظ بفلوس التوصيل." : "The delivery fee is paid in cash by the customer to the rider at the door, and never passes through Ahmed's wallet. On Vodafone Cash orders the customer transfers the order value + the 15 EGP commission only, without delivery. The rider owes Ahmed the order value + commission on cash orders, and keeps the delivery fee.") + '</p>' +
             '<table class="admtbl"><tr><th>Rider</th><th>Order</th><th>Order value</th><th>App commission</th><th>Delivery fee</th><th>Cash owed to Ahmed</th><th>Payment</th></tr>' +
             (detailRows || '<tr><td colspan="7">No delivered orders this month.</td></tr>') +
@@ -5252,7 +5337,7 @@
             '<h3 class="sec-title" style="margin-top:24px">Delivered orders</h3>' +
             ordTable(d, true) +
             '<h3 class="sec-title" style="margin-top:24px">Riders</h3><div id="admRiders" style="font-family:Arial,sans-serif"></div>' +
-            '<h3 class="sec-title" style="margin-top:24px">Vodafone Cash — waiting for confirmation</h3><div id="admVC" style="font-family:Arial,sans-serif"></div>' +
+            '<h3 class="sec-title" style="margin-top:24px">Vodafone Cash — waiting for confirmation</h3><div id="admVC" style="font-family:Arial,sans-serif"></div>' +
             '<h3 class="sec-title" style="margin-top:24px">Open orders</h3><div id="admOpen" style="font-family:Arial,sans-serif"></div>' +
             '<h3 class="sec-title" style="margin-top:24px">Messages</h3><div id="admMsgs" style="font-family:Arial,sans-serif"></div>' +
             '<h3 class="sec-title" style="margin-top:24px">' + (isAr() ? "تحليلات الطلبات" : "Order analytics") + '</h3><div id="admStats" style="font-family:Arial,sans-serif"></div>' +
@@ -5654,7 +5739,7 @@
                 return '<tr><td style="white-space:nowrap">' + esc(h[0]) + '</td><td style="width:100%"><div style="background:#e6f2f1;border-radius:4px;height:10px"><div style="width:' + w + '%;background:#0e8f8a;height:10px;border-radius:4px"></div></div></td><td style="text-align:center">' + esc(h[1]) + "</td></tr>";
               }).join("") : '<tr><td colspan="3">—</td></tr>';
               box.innerHTML =
-                '<div class="ordcard" style="max-width:none"><h4>' + (ar ? "تحليلات الطلبات — آخر تقرير" : "Order analytics — latest report") + "</h4>" +
+                '<div class="ordcard" style="max-width:none"><h4>' + (ar ? "تحليلات الطلبات — آخر تقرير" : "Order analytics — latest report") + "</h4>" +
                 '<div class="statcards" style="max-width:none;margin:6px 0 12px">' +
                   "<div><b>" + esc(statsNum(d.count)) + "</b><small>" + (ar ? "عدد الطلبات" : "Orders") + "</small></div>" +
                   "<div><b>" + esc(statsNum(d.avg)) + " " + (ar ? "جنيه" : "EGP") + "</b><small>" + (ar ? "متوسط الطلب" : "Average order") + "</small></div>" +
@@ -5716,10 +5801,10 @@
                 var orders = g.orders.map(function (o) {
                   return '<div style="font-size:12.5px;color:#4a5b59;margin:2px 0">#' + esc(o.id) + " · " + esc(o.shop) + " · " + esc(o.total) + " " + (ar ? "جنيه" : "EGP") + (ar && o.note ? " · " + esc(o.note.replace(/^·\s*/, "")) : "") + "</div>";
                 }).join("");
-                return '<tr><td style="white-space:nowrap">' + (ar ? "مجموعة " : "Group ") + esc(g.n) + "</td><td>" + esc(g.count) + "</td><td>" + esc(g.total) + " " + (ar ? "جنيه" : "EGP") + "</td><td>" + (g.rider ? esc(g.rider) + (g.km ? " — " + esc(g.km) + " " + (ar ? "كم" : "km") : "") : (ar ? "—" : "—")) + "</td></tr><tr><td colspan=\"4\" style=\"border-top:none;padding-top:0\">" + orders + "</td></tr>";
+                return '<tr><td style="white-space:nowrap">' + (ar ? "مجموعة " : "Group ") + esc(g.n) + "</td><td>" + esc(g.count) + "</td><td>" + esc(g.total) + " " + (ar ? "جنيه" : "EGP") + "</td><td>" + (g.rider ? esc(g.rider) + (g.km ? " — " + esc(g.km) + " " + (ar ? "كم" : "km") : "") : (ar ? "—" : "—")) + "</td></tr><tr><td colspan=\"4\" style=\"border-top:none;padding-top:0\">" + orders + "</td></tr>";
               }).join("");
               box.innerHTML =
-                '<div class="ordcard" style="max-width:none"><h4>' + (ar ? "تحليل المسافات والتجميع — آخر تقرير" : "Distance & grouping — latest report") + "</h4>" +
+                '<div class="ordcard" style="max-width:none"><h4>' + (ar ? "تحليل المسافات والتجميع — آخر تقرير" : "Distance & grouping — latest report") + "</h4>" +
                 '<div class="statcards" style="max-width:none;margin:6px 0 12px">' +
                   "<div><b>" + esc(d.withCoords == null ? "—" : d.withCoords) + (d.total ? " / " + esc(d.total) : "") + "</b><small>" + (ar ? "طلبات ليها إحداثيات" : "Orders with coordinates") + "</small></div>" +
                   "<div><b>" + esc(d.groups == null ? "—" : d.groups) + "</b><small>" + (ar ? "عدد المجموعات" : "Groups") + (d.multi != null ? " (" + esc(d.multi) + " " + (ar ? "فيها أكتر من طلب" : "with 2+ orders") + ")" : "") + "</small></div>" +
@@ -6276,7 +6361,7 @@
               });
           } catch (e) {}
         }
-        /* v70: ربط حساب المندوب بتليجرام — كود لمرة واحدة من الـworker. */
+        /* v70: ربط حساب المندوب بتليجرام — كود لمرة واحدة من الـworker. */
         var RIDER_TG_BASE = "https://mishwar-notify.mishwar-app.workers.dev";
         function riderTgToken() {
           try {
@@ -6322,7 +6407,7 @@
               stop();
               btn.style.display = "none";
               st.innerHTML = isAr()
-                ? "تليجرام مربوط ✅ — الأوردرات بتوصلك على تليجرام كمان."
+                ? "تليجرام مربوط ✅ — الأوردرات بتوصلك على تليجرام كمان."
                 : "Telegram linked ✅ Orders also arrive on Telegram.";
               return;
             }
@@ -6399,7 +6484,7 @@
              and we push a fresh location so dispatch can rank them. */
           var onlineNote = function () {
             var st = $("oninfo");
-            if (st) st.textContent = isAr() ? "متصل — بتستقبل الأوردرات" : "Online — you are receiving orders";
+            if (st) st.textContent = isAr() ? "متصل — بتستقبل الأوردرات" : "Online — you are receiving orders";
           };
           if (!window.__mwAutoOn) {
             window.__mwAutoOn = 1;
@@ -6543,10 +6628,10 @@
             }
             function where(o) {
               return (
-                '<div style="color:#666;font-size:13px">Deliver to: ' +
+                '<div style="color:#666;font-size:13px">Deliver to:</div>' +
+                '<div dir="rtl" style="color:#666;font-size:13px;text-align:right">' +
                 esc(o.address || "") +
-                " · " +
-                esc(o.customerName || "") +
+                (o.customerName ? " · " + esc(o.customerName) : "") +
                 (o.district ? " · " + esc(o.district) : "") +
                 '</div><div style="font-size:14px;margin:4px 0">' +
                 mapLink(o) +
@@ -6600,13 +6685,13 @@
               if (o.status === "accepted" || o.status === "picked") {
                 shopsOf(o).forEach(function (sn, si) {
                   wa +=
-                    '<button class="bwa" data-wa="' +
+                    '<button class="bwa" dir="rtl" data-wa="' +
                     o.id +
                     "|" +
                     si +
-                    '">Message ' +
-                    esc(sn) +
-                    " on WhatsApp</button>";
+                    '">' +
+                    esc(waLabel(o, sn)) +
+                    "</button>";
                 });
               }
               h +=
@@ -6616,7 +6701,11 @@
                   : (o.total != null ? o.total : gt(o)) + " EGP") +
                 '</h4><span class="st">' +
                 LBL[o.status] +
-                "</span><div>" +
+                '</span><div class="feeline" dir="rtl"><b>أوردر ' +
+                "\u2066#" + waOrderCode(o) + "\u2069" +
+                "</b> · " +
+                esc(waShopNames(o)) +
+                "</div><div>" +
                 itemsTxt(o) +
                 "</div>" +
                 where(o) +
@@ -7894,7 +7983,7 @@
           } catch (e) {}
         }
         /* ---------------------------------------------------------------------
-   [v4] تتبع موقع المندوب — تلقائي ومستمر وهو أونلاين
+   [v4] تتبع موقع المندوب — تلقائي ومستمر وهو أونلاين
    watchPosition شغال طول ما هو في صفحة المندوب، والكتابة بتحصل كل 45 ثانية
    أو أول ما يتحرك أكتر من 150 متر، وفيه كمان سؤال كل 45 ثانية كشبكة أمان.
    للخلفية بعدين في تطبيق أندرويد: المصدر معزول في provider والتطبيق يقدر
@@ -8727,7 +8816,7 @@
 "Cash collected from customers (orders + delivery)": "اتحصل كاش من العملاء (أوردر + توصيل)",
 "Cash collected": "اتحصل كاش",
 "No delivered orders this month.": "مفيش أوردرات مسلّمة الشهر ده.",
-"Rider money — every delivered order": "فلوس المناديب — كل أوردر مسلّم",
+"Rider money — every delivered order": "فلوس المناديب — كل أوردر مسلّم",
 "App commission": "عمولة التطبيق",
 "Rider totals for the month": "إجمالي المناديب للشهر",
 "Delivered orders": "الأوردرات المسلّمة",
@@ -8739,7 +8828,7 @@
 "Reject": "رفض",
 "Remove approval": "إلغاء الموافقة",
 "No riders yet.": "مفيش مناديب لسه.",
-"Vodafone Cash — waiting for confirmation": "فودافون كاش — مستنيين تأكيد الدفع",
+"Vodafone Cash — waiting for confirmation": "فودافون كاش — مستنيين تأكيد الدفع",
 "Payment received": "تم الدفع",
 "Payment not received": "لم يتم الدفع",
 "Cancel order": "إلغاء الأوردر",
@@ -8781,8 +8870,8 @@
           "Price sent.": "تم إرسال السعر.",
           "Delivery price pending": "سعر التوصيل لسه متحددش",
           "Address only: rider quotes": "عنوان بس: المندوب يحدد السعر",
-          "Write your address — riders set the price": "اكتب عنوانك — والمناديب يحددوا السعر",
-          "Pin your location on the map — price per km": "حدد مكانك على الخريطة — والسعر بالكيلومتر",
+          "Write your address — riders set the price": "اكتب عنوانك — والمناديب يحددوا السعر",
+          "Pin your location on the map — price per km": "حدد مكانك على الخريطة — والسعر بالكيلومتر",
           "Map: price per km": "خريطة: السعر بالكيلومتر",
           "App fee: 15 EGP · Delivery price pending. The rider sets the delivery price.":
             "رسوم التطبيق: 15 جنيه · سعر التوصيل لسه متحددش. المندوب بيحدد سعر التوصيل.",
@@ -8877,7 +8966,7 @@
           "Could not place the order: connection problem.": "تعذر إتمام الطلب: في مشكلة في الاتصال.",
           "Could not place the order. Try again.": "تعذر إتمام الطلب. جرب تاني.",
           "Could not update the wallet. Try again.": "تعذر تحديث المحفظة. جرب تاني.",
-          "Vodafone Cash — waiting for confirmation": "فودافون كاش — مستني تأكيد الدفع",
+          "Vodafone Cash — waiting for confirmation": "فودافون كاش — مستني تأكيد الدفع",
           "Transfer number:": "رقم العملية:",
           "Sent from:": "اتبعت من:",
           "Customer:": "العميل:",

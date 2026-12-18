@@ -67,7 +67,7 @@ window.MISHWAR_SHOPS = {
   "El Basha Style": { nameAr: "الباشا ستايل", phone: "", image: "", app: "", lat: 31.1992, lng: 29.9202, approx: true },
   "Damanhur Boutique": { nameAr: "بوتيك دمنهور", phone: "", image: "", app: "", lat: 31.0298, lng: 30.4727, approx: true },
   "Dawwar Boutique": { nameAr: "بوتيك الدوار", phone: "", image: "", app: "", lat: 31.1319, lng: 30.1337, approx: true },
-  "Tabali": { nameAr: "الطبلي", phone: "201000000001", image: "", app: "", lat: 31.0946, lng: 30.3189, approx: true },
+  "Abu Basel Syrian": { nameAr: "أبو باسل السوري", phone: "201234591444", image: "images/shops/abu-basel.png", app: "", lat: 31.0946, lng: 30.3189, approx: true },
   "Sheikh El Mandi": { nameAr: "الشيخ المندي", phone: "201000000002", image: "", app: "", lat: 31.0950, lng: 30.3184, approx: true },
   "Mo'men": { nameAr: "مؤمن", phone: "201000000003", image: "", app: "", lat: 31.0933, lng: 30.3095, approx: true },
   "McDonald's": { nameAr: "ماكدونالدز", phone: "201000000004", image: "", app: "", lat: 31.1002, lng: 30.3173, approx: true },
