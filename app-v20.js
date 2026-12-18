@@ -10353,3 +10353,41 @@
         if (mq.addEventListener) mq.addEventListener("change", onMq);
         else if (mq.addListener) mq.addListener(onMq);
       })();
+
+/* =========================================================================
+   [v26] صور الأكل: نسخة WebP أصغر (400w للكارت، 700w لصفحة الصنف)
+   نفس الشكل بالظبط — بس الوزن أقل بكتير، فالصور تظهر أسرع على النت البطيء.
+   ========================================================================= */
+(function () {
+  function up(im) {
+    if (!im || im.getAttribute("data-mwph")) return;
+    var src = im.getAttribute("src") || "";
+    var m = src.match(/^(.*)\.(jpe?g|png)(\?.*)?$/i);
+    if (!m) return;
+    im.setAttribute("data-mwph", "1");
+    var hero = !!(im.closest && im.closest(".pdp"));
+    var webp = m[1] + (hero ? "-700.webp" : "-400.webp") + (m[3] || "");
+    im.addEventListener("error", function () {
+      this.removeAttribute("data-mwph");
+      this.src = src;
+    }, { once: true });
+    im.src = webp;
+  }
+  function scan(root) {
+    var list = (root || document).querySelectorAll ? (root || document).querySelectorAll("img.ph-fg") : [];
+    for (var i = 0; i < list.length; i++) up(list[i]);
+  }
+  if (document.readyState !== "loading") scan(document);
+  else document.addEventListener("DOMContentLoaded", function () { scan(document); });
+  new MutationObserver(function (muts) {
+    for (var i = 0; i < muts.length; i++) {
+      var added = muts[i].addedNodes || [];
+      for (var j = 0; j < added.length; j++) {
+        var n = added[j];
+        if (n.nodeType !== 1) continue;
+        if (n.matches && n.matches("img.ph-fg")) up(n);
+        else if (n.querySelectorAll) scan(n);
+      }
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+})();
