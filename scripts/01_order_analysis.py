@@ -81,8 +81,13 @@ def order_hour(order):
 
 
 # --- 2) الحسابات -------------------------------------------------------------
+SKIP_STATUS = ("canceled", "payment_failed")
+
+
 def analyze(orders):
     """بتحسب كل الأرقام اللي التقرير محتاجها وبترجّعها في قاموس واحد."""
+    skipped = [o for o in orders if str(o.get("status") or "").strip() in SKIP_STATUS]
+    orders = [o for o in orders if str(o.get("status") or "").strip() not in SKIP_STATUS]
     shop_counts = Counter()   # عدد الطلبات لكل محل
     item_counts = Counter()   # عدد الوحدات المباعة لكل صنف
     hour_counts = Counter()   # عدد الطلبات في كل ساعة
@@ -112,6 +117,7 @@ def analyze(orders):
         "avg": avg,
         "sum": sum(totals),
         "with_total": len(totals),
+        "skipped": len(skipped),
     }
 
 
@@ -121,6 +127,8 @@ def build_report(stats):
     lines.append("تقرير تحليل الطلبات — مشوار")
     lines.append("=" * 40)
     lines.append("عدد الطلبات: %d" % stats["count"])
+    if stats.get("skipped"):
+        lines.append("أوردرات ملغية أو فاشلة الدفع (مش داخلة في الحساب): %d" % stats["skipped"])
     lines.append("متوسط قيمة الطلب: %.2f جنيه" % stats["avg"])
     lines.append("إجمالي قيمة الطلبات: %.2f جنيه (من %d طلب فيه قيمة)" % (stats["sum"], stats["with_total"]))
     lines.append("")
