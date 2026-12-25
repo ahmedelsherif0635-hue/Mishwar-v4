@@ -1,0 +1,25 @@
+# ملف مؤقت: ترتيب الريبو مرة واحدة (نقل النسخ القديمة لأرشيف + استبعاد الأوردرات الملغية من التقرير)
+name: tidy-repo-once
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  tidy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: move old versions and patch the report
+        run: |
+          set -e
+          mkdir -p archive
+          for f in app-v4.js app-v5.js app-v6.js app-v7.js app-v8.js app-v9.js app-v13.js app-v14.js app-v15.js app-v16.js app-v17.js app-v18.js app-v19.js app-v20.js app-v21.js styles-v33.css; do
+            if [ -f "$f" ]; then git mv "$f" "archive/$f"; fi
+          done
+          python3 tidy_once.py
+          rm -f tidy_once.py
+          git config user.name "ahmedelsherif0635-hue"
+          git config user.email "ahmedelsherif0635@gmail.com"
+          git add -A
+          git commit -m "Move old versions into archive, keep canceled orders out of the report"
+          git push
