@@ -530,6 +530,9 @@ export default {
         if (!body) return json({ ok: false, error: 'invalid_json' }, 400, cors);
         const uid = typeof body.uid === 'string' ? body.uid.trim().slice(0, 120) : '';
         if (!uid) return json({ ok: false, error: 'invalid_uid' }, 400, cors);
+        /* CHANGED: أي مستخدم مسجل كان يقدر ينبّه الأدمن باسم أي مندوب. دلوقتي
+           الطلب لازم يكون من صاحب الحساب نفسه. */
+        if (caller.uid !== uid) return json({ ok: false, error: 'forbidden' }, 403, cors);
         const rl = await rateLimit(env, 'notify', 30, caller.uid);
         if (!rl.ok) return json({ ok: false, error: 'rate_limited', limit: rl.limit, window: '1h' }, 429, cors);
 
@@ -671,7 +674,8 @@ export default {
         const caller = await callerFromRequest(request);
         if (!caller) return json({ ok: false, error: 'unauthorized', reason: 'id_token_required' }, 401, cors);
         if (!riderBotToken(env) || !riderBotName(env)) return json({ ok: false, error: 'rider_bot_not_ready' }, 503, cors);
-        const rl = await rateLimit(env, 'riderlink', 20);
+        /* CHANGED: الحد بقى لكل مستخدم لوحده بدل ما يكون عالمي */
+        const rl = await rateLimit(env, 'riderlink', 20, caller.uid);
         if (!rl.ok) return json({ ok: false, error: 'rate_limited', limit: rl.limit, window: '1h' }, 429, cors);
         const code = riderCode(6);
         await env.SUBS.put('tglink:' + code, JSON.stringify({ uid: caller.uid, at: Date.now() }), { expirationTtl: 900 });
