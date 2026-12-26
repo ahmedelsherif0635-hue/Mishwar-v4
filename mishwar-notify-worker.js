@@ -1692,7 +1692,13 @@ async function handleCallback(env, q) {
       await answer('الأزرار لسه مش مفعّلة على السيرفر');
       return { ok: false, error: ops.reason };
     }
-    const fields = act === 'ok' ? { approved: true, approvedAt: Date.now() } : { approved: false, rejectedAt: Date.now() };
+    /* FIX (من المراجعة): الرفض كان بيكتب approved:false و rejectedAt بس، فالمندوب
+       كان يفضل ظاهر Pending في اللوحة. بقى بيكتب rejected:true كمان، والموافقة
+       بتمسح rejected عشان القواعد ما ترفضش الحالة اللي فيها الاتنين صح. */
+    const fields =
+      act === 'ok'
+        ? { approved: true, approvedAt: Date.now(), rejected: false }
+        : { approved: false, rejected: true, rejectedAt: Date.now() };
     const w = await fsCommit(env, ops.token, [
       {
         update: {
