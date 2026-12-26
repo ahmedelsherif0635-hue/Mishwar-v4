@@ -118,6 +118,18 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
+      # 6و) فك تشفير النسخة والتأكد إنها سليمة (من غير طباعة أي بيانات عملاء)
+      # - بنفك التشفير بنفس الباسورد اللي شفّرنا بيه، ونتأكد إن الملف JSON بيتحلل
+      # - بنطبع بس أسماء الجداول وعدد المستندات، مفيش أي صف فيه بيانات عملاء
+      - name: التحقق من النسخة المشفّرة
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          DAY=$(date +%F)
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "$RUNNER_TEMP/mishwar-$DAY.json.enc" -out "$RUNNER_TEMP/verify-$DAY.json" -pass env:BACKUP_PASSPHRASE
+          python scripts/07_verify_backup.py --file "$RUNNER_TEMP/verify-$DAY.json"
+          rm -f "$RUNNER_TEMP/verify-$DAY.json"
+
       # 7) نمسح المفتاح من السيرفر مهما حصل (حتى لو خطوة قبله فشلت)
       - name: مسح المفتاح
         if: always()
