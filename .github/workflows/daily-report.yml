@@ -56,7 +56,7 @@ jobs:
 
       # 3) نثبّت المكتبة اللي بتتكلم مع Firestore
       - name: تثبيت المكتبات
-        run: pip install --quiet google-cloud-firestore
+        run: pip install --quiet google-cloud-firestore google-api-python-client google-auth
 
       # 4) نكتب مفتاح الخدمة في ملف مؤقت على السيرفر (من الـ Secret، مش من الريبو)
       - name: تجهيز مفتاح الخدمة
@@ -92,7 +92,25 @@ jobs:
           DAY=$(date +%F)
           python scripts/05_reports_to_firestore.py --key "$RUNNER_TEMP/sa.json" --date "$DAY" --report "$RUNNER_TEMP/report-$DAY.txt" --groups "$RUNNER_TEMP/report-$DAY-groups.txt"
 
+      # 6د) رفع النسخة الاحتياطية الخام على درايف (فولدر «مشوار - نسخ احتياطية»)
+      # - المفتاح جاي من Secret اسمه GOOGLE_SERVICE_ACCOUNT، ومابيتكتبش في أي ملف في الريبو
+      # - الفولدر خاص، مش مشترك مع حد غير حساب الخدمة
+      # - السكربت 06 لو لقى ملف بنفس الاسم من تشغيل قبل كده بيحدّثه، مش بيكرر نسخة تانية
+      - name: رفع النسخة الاحتياطية على درايف
+        env:
+          GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
+          DRIVE_FOLDER_ID: 1NrUyzCbLqDqyNJ5tV6as64mk59yZRTWC
+        run: |
+          if [ -z "$GOOGLE_SERVICE_ACCOUNT" ]; then
+            echo "السر GOOGLE_SERVICE_ACCOUNT مش موجود في إعدادات الريبو."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/drive-sa.json"
+          echo "تم تجهيز مفتاح درايف."
+          DAY=$(date +%F)
+          python scripts/06_backup_to_drive.py --key "$RUNNER_TEMP/drive-sa.json" --folder "$DRIVE_FOLDER_ID" --file "$RUNNER_TEMP/backups/mishwar-$DAY.json"
+
       # 7) نمسح المفتاح من السيرفر مهما حصل (حتى لو خطوة قبله فشلت)
       - name: مسح المفتاح
         if: always()
-        run: rm -f "$RUNNER_TEMP/sa.json"
+        run: rm -f "$RUNNER_TEMP/sa.json" "$RUNNER_TEMP/drive-sa.json"
