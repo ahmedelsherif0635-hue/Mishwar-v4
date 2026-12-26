@@ -56,7 +56,7 @@ jobs:
 
       # 3) نثبّت المكتبة اللي بتتكلم مع Firestore
       - name: تثبيت المكتبات
-        run: pip install --quiet google-cloud-firestore google-api-python-client google-auth
+        run: pip install --quiet google-cloud-firestore google-cloud-storage
 
       # 4) نكتب مفتاح الخدمة في ملف مؤقت على السيرفر (من الـ Secret، مش من الريبو)
       - name: تجهيز مفتاح الخدمة
@@ -92,28 +92,19 @@ jobs:
           DAY=$(date +%F)
           python scripts/05_reports_to_firestore.py --key "$RUNNER_TEMP/sa.json" --date "$DAY" --report "$RUNNER_TEMP/report-$DAY.txt" --groups "$RUNNER_TEMP/report-$DAY-groups.txt"
 
-      # 6د) رفع النسخة الاحتياطية الخام على درايف (فولدر «مشوار - نسخ احتياطية»)
-      # - المفتاح جاي من Secret اسمه GOOGLE_SERVICE_ACCOUNT، ومابيتكتبش في أي ملف في الريبو
-      # - الفولدر خاص، مش مشترك مع حد غير حساب الخدمة
-      # - السكربت 06 لو لقى ملف بنفس الاسم من تشغيل قبل كده بيحدّثه، مش بيكرر نسخة تانية
-      # - ملاحظة: جوجل بترفض رفع حساب الخدمة على درايف شخصي (Service Accounts do not have
-      #   storage quota)، فالخطوة دي مابتوقفش باقي التشغيل لو فشلت
-      - name: رفع النسخة الاحتياطية على درايف
-        continue-on-error: true
+      # 6د) رفع النسخة الاحتياطية الخام على Firebase Storage
+      # - المفتاح جاي من Secret اسمه FIREBASE_SERVICE_ACCOUNT، ومابيتكتبش في الريبو
+      # - المسار backups/ والملف باسم mishwar-YYYY-MM-DD.zip
+      # - آخر 30 نسخة بس اللي بتفضل، والأقدم بيتمسح تلقائيًا
+      # - (درايف اتشال: جوجل بترفض رفع حساب خدمة على درايف شخصي — Service Accounts do not have storage quota)
+      - name: رفع النسخة الاحتياطية على Firebase Storage
         env:
-          GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
-          DRIVE_FOLDER_ID: 1NrUyzCbLqDqyNJ5tV6as64mk59yZRTWC
+          STORAGE_BUCKET: mishwar-70598.firebasestorage.app
         run: |
-          if [ -z "$GOOGLE_SERVICE_ACCOUNT" ]; then
-            echo "السر GOOGLE_SERVICE_ACCOUNT مش موجود في إعدادات الريبو."
-            exit 1
-          fi
-          printf '%s' "$GOOGLE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/drive-sa.json"
-          echo "تم تجهيز مفتاح درايف."
           DAY=$(date +%F)
-          python scripts/06_backup_to_drive.py --key "$RUNNER_TEMP/drive-sa.json" --folder "$DRIVE_FOLDER_ID" --file "$RUNNER_TEMP/backups/mishwar-$DAY.json"
+          python scripts/06_backup_to_storage.py --key "$RUNNER_TEMP/sa.json" --bucket "$STORAGE_BUCKET" --file "$RUNNER_TEMP/backups/mishwar-$DAY.json" --keep 30
 
       # 7) نمسح المفتاح من السيرفر مهما حصل (حتى لو خطوة قبله فشلت)
       - name: مسح المفتاح
         if: always()
-        run: rm -f "$RUNNER_TEMP/sa.json" "$RUNNER_TEMP/drive-sa.json"
+        run: rm -f "$RUNNER_TEMP/sa.json"
