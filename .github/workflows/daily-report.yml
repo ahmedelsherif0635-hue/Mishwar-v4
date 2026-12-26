@@ -56,7 +56,7 @@ jobs:
 
       # 3) نثبّت المكتبة اللي بتتكلم مع Firestore
       - name: تثبيت المكتبات
-        run: pip install --quiet google-cloud-firestore google-cloud-storage
+        run: pip install --quiet google-cloud-firestore
 
       # 4) نكتب مفتاح الخدمة في ملف مؤقت على السيرفر (من الـ Secret، مش من الريبو)
       - name: تجهيز مفتاح الخدمة
@@ -92,20 +92,31 @@ jobs:
           DAY=$(date +%F)
           python scripts/05_reports_to_firestore.py --key "$RUNNER_TEMP/sa.json" --date "$DAY" --report "$RUNNER_TEMP/report-$DAY.txt" --groups "$RUNNER_TEMP/report-$DAY-groups.txt"
 
-      # 6د) رفع النسخة الاحتياطية الخام على Firebase Storage
-      # - المفتاح جاي من Secret اسمه FIREBASE_SERVICE_ACCOUNT، ومابيتكتبش في الريبو
-      # - المسار backups/ والملف باسم mishwar-YYYY-MM-DD.zip
-      # - آخر 30 نسخة بس اللي بتفضل، والأقدم بيتمسح تلقائيًا
+      # 6د) نسخة احتياطية من بيانات Firestore تتخزن كـartifact على جيت هاب (90 يوم)
+      # - الملف بيتشفّر بـAES-256 قبل الرفع، والباسورد جاي من Secret اسمه BACKUP_PASSPHRASE
+      #   (الريبو عام، فالنسخة الخام فيها بيانات عملاء ومينفعش تترفع من غير تشفير)
       # - (درايف اتشال: جوجل بترفض رفع حساب خدمة على درايف شخصي — Service Accounts do not have storage quota)
-      # - ملاحظة: الباكيت لسه مش موجود، ومش هيتعمل غير لما يتفعّل الفاتورة (Blaze) على المشروع،
-      #   فالخطوة دي مابتوقفش باقي التشغيل لحد ما نقرر البديل
-      - name: رفع النسخة الاحتياطية على Firebase Storage
-        continue-on-error: true
+      # - (Firebase Storage اتشال: محتاج تفعيل فاتورة على المشروع)
+      - name: تشفير النسخة الاحتياطية
         env:
-          STORAGE_BUCKET: mishwar-70598.firebasestorage.app
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
           DAY=$(date +%F)
-          python scripts/06_backup_to_storage.py --key "$RUNNER_TEMP/sa.json" --bucket "$STORAGE_BUCKET" --file "$RUNNER_TEMP/backups/mishwar-$DAY.json" --keep 30
+          if [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "السر BACKUP_PASSPHRASE مش موجود في إعدادات الريبو."
+            exit 1
+          fi
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in "$RUNNER_TEMP/backups/mishwar-$DAY.json" -out "$RUNNER_TEMP/mishwar-$DAY.json.enc" -pass env:BACKUP_PASSPHRASE
+          ls -l "$RUNNER_TEMP/mishwar-$DAY.json.enc"
+
+      # 6هـ) رفع الملف المشفّر كـartifact (بيتحفظ 90 يوم وبعدها بيتمسح لوحده)
+      - name: رفع النسخة الاحتياطية كـartifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mishwar-backup
+          path: ${{ runner.temp }}/mishwar-*.json.enc
+          retention-days: 90
+          if-no-files-found: error
 
       # 7) نمسح المفتاح من السيرفر مهما حصل (حتى لو خطوة قبله فشلت)
       - name: مسح المفتاح
