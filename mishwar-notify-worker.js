@@ -547,10 +547,13 @@ export default {
         const rider = rec.rider;
         if (rider.approved === true) return json({ ok: true, skipped: 'already_approved' }, 200, cors);
 
-        const priv = await fsGetDoc(env, 'riders_private/' + uid, ops.token);
+        /* FIX (باج من المراجعة): كان بيقرا riders_private بتوكن ops والقواعد بتمنعه،
+           فالإشعار كان بيطلع من غير اسم ولا رقم. بقى بياخد الاسم من riders نفسه
+           (ops مسموح له يقراه) والرقم من users اللي بقى ops مسموح له يقراه كمان.
+           ومفيش أي قراءة لبيانات الرقم القومي أو الصور. */
         const usr = await fsGetDoc(env, 'users/' + uid, ops.token);
-        const name = String((priv.ok && priv.doc.name) || (usr.ok && usr.doc.name) || 'مندوب جديد');
-        const phone = String((priv.ok && priv.doc.phone) || (usr.ok && usr.doc.phone) || '');
+        const name = String((rider && rider.name) || (usr.ok && usr.doc.name) || 'مندوب جديد');
+        const phone = String((rider && rider.phone) || (usr.ok && usr.doc.phone) || '');
         const area = String((usr.ok && (usr.doc.district || usr.doc.area)) || rider.district || rider.area || '');
         const lines = ['🙋 حساب مندوب جديد مستني موافقتك', '', 'الاسم: ' + name];
         if (phone) lines.push('الموبايل: ' + phone);
