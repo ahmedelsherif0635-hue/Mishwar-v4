@@ -20,6 +20,8 @@
  */
 
 const ADMIN_URL = 'https://ahmedelsherif0635-hue.github.io/Mishwar-v3/#/admin';
+/* إيميل الأدمن الوحيد - بيستخدم للتحقق من اشتراك إشعارات الأدمن (H4) */
+const ADMIN_EMAIL = 'ahmedelsherif0635@gmail.com';
 const RIDER_URL = 'https://ahmedelsherif0635-hue.github.io/Mishwar-v3/#/rider';
 const DEFAULT_ADMIN_URL = ADMIN_URL;
 const SITE_ORIGIN = 'https://ahmedelsherif0635-hue.github.io';
@@ -35,7 +37,296 @@ const FIREBASE_ISS = 'https://securetoken.google.com/' + FIREBASE_PROJECT;
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 // The admin Telegram chat. The TELEGRAM_CHAT_ID secret overrides this.
 const DEFAULT_TELEGRAM_CHAT = '6552303083';
-const MAX_SUBS = 500;
+const MAX_SUBS = 500;                 /* السقف الكلي للاشتراكات (صحة الخدمة) */
+const MAX_SUBS_PER_UID = 10;          /* سقف كل مستخدم لوحده - كان السقف عام */
+const SUBIDX_PREFIX = 'subidx:';      /* فهرس: subidx:<uid>:<subId> عشان نقرا اشتراكات مستخدم واحد بس */
+
+const EXPAND_AFTER_MS = 60 * 1000; /* بعد دقيقة من غير قبول: وسّع لكل المناديب */
+const ALERT_AFTER_MS = 120 * 1000; /* بعد دقيقتين: نبّه الأدمن */
+const EXPAND_MAX_RIDERS = 20; /* سقف عدد المناديب في offeredTo */
+
+/* كل الأوردرات اللي لسه محدش قبلها */
+/* فحص تكرار رقم عملية فودافون كاش: بيدور على أوردر تاني مؤكد بنفس الرقم.
+   بيرجع آي دي الأوردر التاني أو '' لو مفيش. */
+async function fsFindConfirmedTxn(env, token, txn, selfId) {
+  if (!txn) return '';
+  let res;
+  try {
+    res = await fetch(FS_BASE + ':runQuery', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: 'orders' }],
+          where: {
+            compositeFilter: {
+              op: 'AND',
+              filters: [
+                { fieldFilter: { field: { fieldPath: 'payTxn' }, op: 'EQUAL', value: { stringValue: String(txn) } } },
+                { fieldFilter: { field: { fieldPath: 'paymentStatus' }, op: 'EQUAL', value: { stringValue: 'confirmed' } } },
+              ],
+            },
+          },
+          limit: 5,
+        },
+      }),
+    });
+  } catch {
+    return '';
+  }
+  if (!res.ok) return '';
+  let rows = [];
+  try {
+    rows = await res.json();
+  } catch {
+    return '';
+  }
+  for (const r of rows || []) {
+    if (!r || !r.document) continue;
+    const id = String(r.document.name || '').split('/').pop();
+    if (id && id !== selfId) return id;
+  }
+  return '';
+}
+
+async function fsOpenOrders(env, token) {
+  const res = await fetch(FS_BASE + ':runQuery', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: 'orders' }],
+        where: {
+          compositeFilter: {
+            op: 'AND',
+            filters: [
+              {
+                fieldFilter: {
+                  field: { fieldPath: 'status' },
+                  op: 'IN',
+                  value: { arrayValue: { values: [{ stringValue: 'offered' }, { stringValue: 'waiting' }] } },
+                },
+              },
+            ],
+          },
+        },
+        limit: 200, /* رفعنا السقف من 50: الأوردرات المفتوحة ممكن تعدّي 50 */
+      },
+    }),
+  });
+  if (!res.ok) return [];
+  let rows = [];
+  try {
+    rows = await res.json();
+  } catch {
+    return [];
+  }
+  return (rows || [])
+    .filter((r) => r && r.document)
+    .map((r) => {
+      const name = String(r.document.name || '');
+      return { id: name.split('/').pop(), o: fsFields(r.document.fields || {}) };
+    })
+    .filter((x) => x.id && !x.o.riderId);
+}
+
+/* المناديب المعتمدين الأونلاين (من rider_pool) */
+async function fsPoolApproved(env, token) {
+  const res = await fetch(FS_BASE + '/rider_pool?pageSize=300', {
+    headers: { authorization: 'Bearer ' + token },
+  });
+  if (!res.ok) return [];
+  let j = {};
+  try {
+    j = await res.json();
+  } catch {
+    return [];
+  }
+  return (j.documents || [])
+    .map((d) => {
+      const name = String(d.name || '');
+      return { uid: name.split('/').pop(), x: fsFields(d.fields || {}) };
+    })
+    .filter((r) => r.uid && r.x.approved === true);
+}
+
+/* ------------------------------------------------------------------ حماية التجارب
+   طلب أحمد (26 ديسمبر): أي أوردر أو حساب تجريبي ما يوصلش لأحمد أي إشعار خالص.
+   القائمة محفوظة في KV تحت testuid:<uid> (العميل التجريبي والمناديب التجريبيين).
+   الفحص محدود: بيوقف الإشعار بس، ومش بيفتح أي صلاحية ولا بيغيّر أي بيانات. */
+async function isTestUid(env, uid) {
+  const v = String(uid || '');
+  if (!v) return false;
+  try {
+    return (await env.SUBS.get('testuid:' + v)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/* المسافة بالكيلومتر بين نقطتين - عشان اختيار أقرب مناديب (M9). */
+function kmBetween(aLat, aLng, bLat, bLng) {
+  const r = Math.PI / 180;
+  const dLat = (bLat - aLat) * r;
+  const dLng = (bLng - aLng) * r;
+  const s = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(aLat * r) * Math.cos(bLat * r) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(s)));
+}
+
+/* وقت بيفهم كل الأشكال: رقم، أو نص ISO (اللي يرجع من REST لـtimestamp)، أو {seconds}. */
+function tsMs(v) {
+  if (v == null) return 0;
+  if (typeof v === 'number') return v > 0 ? v : 0;
+  if (typeof v === 'string') {
+    const n = Number(v);
+    if (Number.isFinite(n) && n > 0) return n;
+    const p = Date.parse(v);
+    return Number.isFinite(p) ? p : 0;
+  }
+  if (typeof v === 'object') {
+    const s = Number(v.seconds != null ? v.seconds : v._seconds);
+    if (Number.isFinite(s) && s > 0) return s * 1000;
+  }
+  return 0;
+}
+
+/* إشعار المندوب الجديد بعد التوسيع: يروح للمندوب نفسه بس - بوش لحسابه،
+   وتليجرام على شات المندوب لو مربوط. ممنوع يروح لشات الأدمن نهائيًا. */
+async function notifyNewRider(env, orderId, o, uid, idToken) {
+  const target = { audience: 'rider', uid: uid };
+  if ((await isTestUid(env, uid)) || (await isTestUid(env, o.customerId))) return { push: 0, telegram: 'skipped_test' };
+  const note = composeFromOrder('riderorder', o, target, orderId);
+  const payload = JSON.stringify({
+    title: note.title,
+    body: note.body,
+    url: note.url,
+    kind: 'riderorder',
+    orderId: orderId,
+    amount: note.amount,
+    txn: '',
+    sender: '',
+    at: Date.now(),
+  });
+  const subs = (await listSubs(env)).filter((rec) => matchesTarget(rec, target));
+  let sent = 0;
+  for (const rec of subs) {
+    try {
+      const r = await pushTo(rec, payload, env);
+      if (r.ok) sent++;
+    } catch {
+      /* ignore one bad subscription */
+    }
+  }
+  let telegram = 'skipped';
+  if (riderBotToken(env)) telegram = await riderOrderTelegram(env, o, orderId, target, idToken);
+  return { push: sent, telegram: telegram };
+}
+
+async function cronSweep(env) {
+  const auth = await opsAuth(env);
+  if (!auth || !auth.ok) return { ok: false, reason: 'ops_auth' };
+  const token = auth.token;
+
+  const orders = await fsOpenOrders(env, token);
+  if (!orders.length) return { ok: true, checked: 0 };
+
+  const pool = await fsPoolApproved(env, token);
+  const approved = pool.map((r) => r.uid);
+  const now = Date.now();
+  let expanded = 0;
+  let alerted = 0;
+
+  for (const it of orders) {
+    const o = it.o;
+    /* أوردر تابع لحساب تجريبي: الوركر ما يبعتش عنه أي إشعار ولا يعدّله. */
+    if (await isTestUid(env, o.customerId)) continue;
+    const offered = Array.isArray(o.offeredTo) ? o.offeredTo : [];
+    const declined = Array.isArray(o.declined) ? o.declined : [];
+    /* التوسيع بيتحسب من آخر عرض (offeredAt)، والتنبيه بيتحسب من وقت إنشاء الأوردر
+       (createdAt) عشان يوصل بعد دقيقتين من الإنشاء فعلاً، مش بعد ما التوسيع يجدّد offeredAt. */
+    const offAt = Number(o.offeredAt || 0) || tsMs(o.createdAt);
+    const createdMs = tsMs(o.createdAt) || offAt;
+
+    /* 1) التوسيع: بعد 60 ثانية، لكل المناديب المعتمدين اللي لسه متعرضش عليهم */
+    if (now - offAt > EXPAND_AFTER_MS && offered.length < approved.length) {
+      const next = offered.slice();
+      for (const uid of approved) {
+        if (next.length >= EXPAND_MAX_RIDERS) break;
+        if (next.indexOf(uid) >= 0) continue;
+        if (declined.indexOf(uid) >= 0) continue;
+        next.push(uid);
+      }
+      if (next.length > offered.length) {
+        const fields = { status: 'offered', offeredTo: next, offeredAt: now };
+        const w = await fsCommit(env, token, [
+          {
+            update: {
+              name: 'projects/mishwar-70598/databases/(default)/documents/orders/' + it.id,
+              fields: toFsFields(fields),
+            },
+            updateMask: { fieldPaths: ['status', 'offeredTo', 'offeredAt'] },
+          },
+        ]);
+        if (w && w.ok) {
+          expanded++;
+          for (const uid of next) if (offered.indexOf(uid) < 0) await notifyNewRider(env, it.id, o, uid, token);
+        }
+      }
+      continue;
+    }
+
+    /* 2) تنبيه الأدمن: عدّى دقيقتين ولسه محدش قبل */
+    if (now - createdMs > ALERT_AFTER_MS && !o.adminAlertAt) {
+      /* طلب أحمد (26 ديسمبر): التنبيه يبقى فيه تفاصيل الأوردر عشان يقدر يكلم أي مندوب. */
+      const chat = tgChat(env);
+      const itemsTxt = (Array.isArray(o.items) ? o.items : [])
+        .slice(0, 3)
+        .map(function (x) {
+          const n = String((x && (x.name || x.title)) || '').trim();
+          const q = Number((x && (x.qty || x.quantity)) || 1) || 1;
+          return (n ? q + '× ' + n : '');
+        })
+        .filter(Boolean)
+        .join('، ');
+      const more = (Array.isArray(o.items) ? o.items : []).length > 3 ? ' وغيرهم' : '';
+      try {
+        await tgCall(env, 'sendMessage', {
+          chat_id: chat,
+          text:
+            '⚠️ أوردر مستني مندوب أكتر من دقيقتين\n#' +
+            String(it.id).slice(-5) +
+            ' · ' +
+            String(o.shopName || '') +
+            (itemsTxt ? '\n' + itemsTxt + more : '') +
+            '\n' +
+            String(o.address || '') +
+            (o.phone ? ' · ' + String(o.phone) : '') +
+            '\nالإجمالي ' +
+            (Number(o.total) || 0) +
+            ' + رسوم ' +
+            (Number(o.appFee) || 0) +
+            ' · ' +
+            String(o.payMethod || ''),
+        });
+      } catch {
+        /* ignore */
+      }
+      await fsCommit(env, token, [
+        {
+          update: {
+            name: 'projects/mishwar-70598/databases/(default)/documents/orders/' + it.id,
+            fields: toFsFields({ adminAlertAt: now }),
+          },
+          updateMask: { fieldPaths: ['adminAlertAt'] },
+        },
+      ]);
+      alerted++;
+    }
+  }
+
+  return { ok: true, checked: orders.length, expanded: expanded, alerted: alerted };
+}
+
 
 export default {
   async fetch(request, env) {
@@ -82,18 +373,33 @@ export default {
           const rider = await callerFromRequest(request);
           if (!rider) return json({ ok: false, error: 'unauthorized', reason: 'id_token_required' }, 401, cors);
           who = { role: 'rider', uid: rider.uid };
+        } else {
+          /* H4: اشتراك الأدمن مابقاش يكفيه هيدر الموقع - لازم توكن فايربيز
+             لإيميل أحمد نفسه، عشان محدش يزوّر Origin ويسجّل جهازه كأدمن. */
+          const adm = await callerFromRequest(request);
+          if (!adm || String(adm.email || '').toLowerCase() !== ADMIN_EMAIL || adm.email_verified !== true) {
+            return json({ ok: false, error: 'unauthorized', reason: 'admin_id_token_required' }, 401, cors);
+          }
+          who = { role: 'admin', uid: adm.uid };
         }
 
         const id = await subId(sub.endpoint);
         const key = SUB_PREFIX + id;
         const known = await env.SUBS.get(key);
         if (!known) {
-          const rl = await rateLimit(env, 'subscribe', 10);
+          const rl = await rateLimit(env, 'subscribe', 10, who.uid);
           if (!rl.ok) return json({ ok: false, error: 'rate_limited', limit: rl.limit, window: '1h' }, 429, cors);
         }
         const existing = await listSubs(env);
         if (!known && existing.length >= MAX_SUBS) {
           return json({ ok: false, error: 'too_many_subscriptions' }, 507, cors);
+        }
+        /* سقف لكل مستخدم لوحده بدل السقف العام */
+        if (!known) {
+          const mine = await listSubsFor(env, who.uid);
+          if (mine.length >= MAX_SUBS_PER_UID) {
+            return json({ ok: false, error: 'too_many_subscriptions', limit: MAX_SUBS_PER_UID }, 507, cors);
+          }
         }
 
         const record = {
@@ -107,6 +413,7 @@ export default {
           updatedAt: new Date().toISOString(),
         };
         await env.SUBS.put(key, JSON.stringify(record));
+        if (who.uid) await env.SUBS.put(SUBIDX_PREFIX + who.uid + ':' + id, '1');
 
         return json({ ok: true, id, created: !known, total: (await listSubs(env)).length }, 200, cors);
       }
@@ -128,7 +435,9 @@ export default {
         const target = normalizeTarget(body);
         if (!target) return json({ ok: false, error: 'invalid_target' }, 400, cors);
 
-        const rl = await rateLimit(env, 'notify', 60);
+        /* الحد لكل مستخدم لوحده (M8) - والأدمن له سقف أعلى لأنه بيأكد دفعات كتير */
+        const isAdminCaller = String(caller.email || '').toLowerCase() === ADMIN_EMAIL;
+        const rl = await rateLimit(env, 'notify', isAdminCaller ? 300 : 30, caller.uid);
         if (!rl.ok) return json({ ok: false, error: 'rate_limited', limit: rl.limit, window: '1h' }, 429, cors);
 
         /* The order document is the only source of truth for every value in the
@@ -140,11 +449,16 @@ export default {
           return json({ ok: false, error: fetched.reason }, code, cors);
         }
         const order = fetched.order;
+        /* حساب تجريبي (عميل أو مندوب): مفيش أي إرسال خالص، بنرجع رد واضح بس. */
+        if ((await isTestUid(env, order.customerId)) || (target.audience === 'rider' && (await isTestUid(env, target.uid)))) {
+          return json({ ok: true, skipped: 'test', kind: kind, audience: target.audience, orderId: orderId }, 200, cors);
+        }
         const eligible = orderEligible(kind, order, target);
         if (!eligible.ok) return json({ ok: false, error: eligible.reason }, 409, cors);
 
         const note = composeFromOrder(kind, order, target, orderId);
-        const subs = (await listSubs(env)).filter((rec) => matchesTarget(rec, target));
+        /* بنقرا اشتراكات صاحب الإشعار بس (فهرس) بدل كل الاشتراكات */
+        const subs = (await listSubsFor(env, target.uid)).filter((rec) => matchesTarget(rec, target));
         const payload = JSON.stringify({
           title: note.title,
           body: note.body,
@@ -185,6 +499,8 @@ export default {
         let telegram = 'skipped';
         if (target.audience === 'admins') {
           telegram = kind === 'paywait' ? await telegramPaywait(env, order, orderId) : await telegramSend(env, note);
+        } else if (target.audience === 'rider') {
+          telegram = await riderOrderTelegram(env, order, orderId, target, idToken);
         }
 
         return json(
@@ -205,19 +521,112 @@ export default {
         );
       }
 
+      if (url.pathname === '/notify-account') {
+        if (request.method !== 'POST') return methodNotAllowed(cors);
+        const caller = await callerFromRequest(request);
+        if (!caller) return json({ ok: false, error: 'unauthorized', reason: 'id_token_required' }, 401, cors);
+        const idToken = bearerToken(request);
+        const body = await readJson(request);
+        if (!body) return json({ ok: false, error: 'invalid_json' }, 400, cors);
+        const uid = typeof body.uid === 'string' ? body.uid.trim().slice(0, 120) : '';
+        if (!uid) return json({ ok: false, error: 'invalid_uid' }, 400, cors);
+        const rl = await rateLimit(env, 'notify', 30, caller.uid);
+        if (!rl.ok) return json({ ok: false, error: 'rate_limited', limit: rl.limit, window: '1h' }, 429, cors);
+
+        /* The rider documents are the source of truth; the body only names them. */
+        const ops = await opsAuth(env);
+        if (!ops.ok) return json({ ok: false, error: 'ops_unavailable', reason: ops.reason }, 502, cors);
+        const rec = await fsGetRider(env, uid, ops.token);
+        if (!rec.ok) {
+          const code = rec.reason === 'not_found' ? 404 : rec.reason === 'forbidden' ? 403 : 502;
+          return json({ ok: false, error: rec.reason }, code, cors);
+        }
+        const rider = rec.rider;
+        if (rider.approved === true) return json({ ok: true, skipped: 'already_approved' }, 200, cors);
+
+        const priv = await fsGetDoc(env, 'riders_private/' + uid, ops.token);
+        const usr = await fsGetDoc(env, 'users/' + uid, ops.token);
+        const name = String((priv.ok && priv.doc.name) || (usr.ok && usr.doc.name) || 'مندوب جديد');
+        const phone = String((priv.ok && priv.doc.phone) || (usr.ok && usr.doc.phone) || '');
+        const area = String((usr.ok && (usr.doc.district || usr.doc.area)) || rider.district || rider.area || '');
+        const lines = ['🙋 حساب مندوب جديد مستني موافقتك', '', 'الاسم: ' + name];
+        if (phone) lines.push('الموبايل: ' + phone);
+        if (area) lines.push('المنطقة: ' + area);
+        lines.push('', 'المندوب #' + uid.slice(-6));
+
+        if (await isTestUid(env, uid)) return json({ ok: true, skipped: 'test' }, 200, cors);
+
+        const note = {
+          title: 'حساب مندوب جديد مستني موافقتك',
+          body: [name, phone, area].filter(Boolean).join(' • '),
+          url: ADMIN_URL,
+        };
+        const payload = JSON.stringify({ title: note.title, body: note.body, url: note.url, kind: 'newaccount', uid, at: Date.now() });
+        const target = { audience: 'admins' };
+        const subs = (await listSubsFor(env, target.uid)).filter((s) => matchesTarget(s, target));
+        let sent = 0;
+        for (const sub of subs) {
+          try {
+            const r = await pushTo(sub, payload, env);
+            if (r.ok) sent++;
+          } catch {
+            /* ignore one bad subscription */
+          }
+        }
+        const chat = tgChat(env);
+        let telegram = 'not_configured';
+        if (env.TELEGRAM_BOT_TOKEN && chat) {
+          const res = await tgCall(env, 'sendMessage', {
+            chat_id: chat,
+            text: lines.join('\n'),
+            disable_web_page_preview: true,
+            reply_markup: {
+              inline_keyboard: [
+                [
+                  { text: '✅ موافقة', callback_data: 'rd:ok:' + uid },
+                  { text: '❌ رفض', callback_data: 'rd:no:' + uid },
+                ],
+              ],
+            },
+          });
+          telegram = res.ok ? 'sent' : 'error';
+        }
+        return json({ ok: true, kind: 'newaccount', uid, sent, total: subs.length, telegram }, 200, cors);
+      }
+
       if (url.pathname === '/unsubscribe') {
         if (request.method !== 'POST') return methodNotAllowed(cors);
-        if (!authorized(request, env)) return json({ ok: false, error: 'unauthorized' }, 401, cors);
+        /* إلغاء الاشتراك بقى محتاج توكن حقيقي: صاحب الجهاز نفسه أو الأدمن.
+           قبل كده كان أي حد يعرف اللينك يسكّت إشعارات الأدمن. */
+        const caller = await callerFromRequest(request);
+        if (!caller) return json({ ok: false, error: 'unauthorized', reason: 'id_token_required' }, 401, cors);
         const body = await readJson(request);
         if (!body || typeof body.endpoint !== 'string' || !body.endpoint) {
           return json({ ok: false, error: 'invalid_subscription' }, 400, cors);
         }
-        await env.SUBS.delete(SUB_PREFIX + (await subId(body.endpoint)));
+        const id = await subId(body.endpoint);
+        const raw = await env.SUBS.get(SUB_PREFIX + id);
+        let owner = '';
+        if (raw) {
+          try {
+            owner = String(JSON.parse(raw).uid || '');
+          } catch {
+            owner = '';
+          }
+        }
+        const isAdmin = String(caller.email || '').toLowerCase() === ADMIN_EMAIL && caller.email_verified === true;
+        if (!isAdmin && (!owner || owner !== caller.uid)) {
+          return json({ ok: false, error: 'forbidden' }, 403, cors);
+        }
+        await env.SUBS.delete(SUB_PREFIX + id);
+        if (owner) await env.SUBS.delete(SUBIDX_PREFIX + owner + ':' + id);
         return json({ ok: true, removed: 1 }, 200, cors);
       }
 
       if (url.pathname === '/tg-setup') {
-        if (!authorized(request, env)) return json({ ok: false, error: 'unauthorized' }, 401, cors);
+        /* إعداد الويب هوك بيغيّر مسار إشعارات الأدمن - محتاج توكن أدمن حقيقي */
+        const setAuth = await settingsAuth(request, env);
+        if (!setAuth.ok) return json({ ok: false, error: 'unauthorized', reason: 'admin_required' }, 401, cors);
         if (!env.TELEGRAM_BOT_TOKEN) return json({ ok: false, error: 'no_bot_token' }, 500, cors);
         const secret = crypto.randomUUID().replace(/-/g, '');
         const hookUrl = new URL(request.url).origin + '/tg';
@@ -241,11 +650,13 @@ export default {
 
       if (url.pathname === '/tg') {
         if (request.method !== 'POST') return methodNotAllowed(cors);
+        /* إصلاح أمني (26 ديسمبر): كان لو 'tg:secret' مش متخزن في KV مفيش أي تحقق خالص،
+           فأي حد يقدر يبعت callback مزيّف ويأكد دفع من غير فلوس. بقى fail closed:
+           لو السيكرت مش موجود نرفض الطلب كله بدل ما نعدّيه. */
         const secret = await env.SUBS.get('tg:secret');
-        if (secret) {
-          const got = request.headers.get('x-telegram-bot-api-secret-token') || '';
-          if (got !== secret) return json({ ok: false, error: 'bad_secret' }, 403, cors);
-        }
+        if (!secret) return json({ ok: false, error: 'secret_not_configured' }, 403, cors);
+        const got = request.headers.get('x-telegram-bot-api-secret-token') || '';
+        if (got !== secret) return json({ ok: false, error: 'bad_secret' }, 403, cors);
         const update = await readJson(request);
         if (!update) return json({ ok: true, ignored: true }, 200, cors);
         if (update.callback_query) {
@@ -255,10 +666,78 @@ export default {
         return json({ ok: true, ignored: true }, 200, cors);
       }
 
+      if (url.pathname === '/rider-link') {
+        if (request.method !== 'POST') return methodNotAllowed(cors);
+        const caller = await callerFromRequest(request);
+        if (!caller) return json({ ok: false, error: 'unauthorized', reason: 'id_token_required' }, 401, cors);
+        if (!riderBotToken(env) || !riderBotName(env)) return json({ ok: false, error: 'rider_bot_not_ready' }, 503, cors);
+        const rl = await rateLimit(env, 'riderlink', 20);
+        if (!rl.ok) return json({ ok: false, error: 'rate_limited', limit: rl.limit, window: '1h' }, 429, cors);
+        const code = riderCode(6);
+        await env.SUBS.put('tglink:' + code, JSON.stringify({ uid: caller.uid, at: Date.now() }), { expirationTtl: 900 });
+        return json(
+          { ok: true, code, bot: riderBotName(env), link: 'https://t.me/' + riderBotName(env) + '?start=' + code, expiresInMinutes: 15 },
+          200,
+          cors
+        );
+      }
+
+      if (url.pathname === '/rider-status') {
+        if (request.method !== 'POST') return methodNotAllowed(cors);
+        const caller = await callerFromRequest(request);
+        if (!caller) return json({ ok: false, error: 'unauthorized', reason: 'id_token_required' }, 401, cors);
+        const chat = await riderChatId(env, caller.uid, bearerToken(request));
+        return json(
+          { ok: true, ready: !!(riderBotToken(env) && riderBotName(env)), linked: !!chat, bot: riderBotName(env) },
+          200,
+          cors
+        );
+      }
+
+      if (url.pathname === '/tg-rider-setup') {
+        const setAuth2 = await settingsAuth(request, env);
+        if (!setAuth2.ok) return json({ ok: false, error: 'unauthorized', reason: 'admin_required' }, 401, cors);
+        if (!riderBotToken(env)) return json({ ok: false, error: 'no_rider_bot_token' }, 503, cors);
+        const secret = crypto.randomUUID().replace(/-/g, '');
+        const hookUrl = new URL(request.url).origin + '/tg-rider';
+        const res = await fetch('https://api.telegram.org/bot' + riderBotToken(env) + '/setWebhook', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ url: hookUrl, secret_token: secret, allowed_updates: ['message'] }),
+        });
+        let detail = null;
+        try {
+          detail = await res.json();
+        } catch {
+          detail = null;
+        }
+        if (!res.ok || !detail || detail.ok !== true) return json({ ok: false, error: 'set_webhook_failed', detail }, 502, cors);
+        await env.SUBS.put('tgrider:secret', secret);
+        return json({ ok: true, url: hookUrl }, 200, cors);
+      }
+
+      if (url.pathname === '/tg-rider') {
+        if (request.method !== 'POST') return methodNotAllowed(cors);
+        const secret = await env.SUBS.get('tgrider:secret');
+        if (!secret) return json({ ok: false, error: 'not_setup' }, 403, cors);
+        const got = request.headers.get('x-telegram-bot-api-secret-token') || '';
+        if (got !== secret) return json({ ok: false, error: 'bad_secret' }, 403, cors);
+        const update = await readJson(request);
+        if (!update) return json({ ok: true, ignored: true }, 200, cors);
+        const out = await handleRiderUpdate(env, update);
+        return json(out, 200, cors);
+      }
+
       return json({ ok: false, error: 'not_found' }, 404, cors);
     } catch (err) {
       return json({ ok: false, error: 'server_error', message: String(err && err.message ? err.message : err) }, 500, cors);
     }
+  },
+
+  /* إضافة (26 ديسمبر): توسيع عرض الأوردر بعد 60 ثانية + تنبيه الأدمن بعد دقيقتين.
+     بيشتغل من cron trigger كل دقيقة، ومش بيلمس مسار الإشعارات الحالي. */
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(cronSweep(env));
   },
 };
 
@@ -310,7 +789,7 @@ async function verifyFirebaseToken(token) {
   if (payload.aud !== FIREBASE_PROJECT) return null;
   if (payload.iss !== FIREBASE_ISS) return null;
   if (!payload.sub) return null;
-  return { uid: payload.sub, email: payload.email || '' };
+  return { uid: payload.sub, email: payload.email || '', email_verified: payload.email_verified === true };
 }
 
 async function callerFromRequest(request) {
@@ -384,9 +863,12 @@ function authorized(request, env) {
 }
 
 // Simple hourly rate limit kept in KV: 20 notifications, 10 new subscriptions.
-async function rateLimit(env, name, limit) {
+/* الحد بقى لكل مستخدم لوحده (M8): مفتاح فيه الـuid، فمستخدم واحد مايقدرش
+   يستنفد حصة كل المستخدمين. لو مفيش uid بيرجع للمفتاح العام القديم. */
+async function rateLimit(env, name, limit, who) {
   const bucket = new Date().toISOString().slice(0, 13);
-  const key = 'rl:' + name + ':' + bucket;
+  const whoKey = String(who || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
+  const key = 'rl:' + name + ':' + (whoKey || 'all') + ':' + bucket;
   const raw = await env.SUBS.get(key);
   const used = parseInt(raw || '0', 10) || 0;
   if (used >= limit) return { ok: false, used, limit };
@@ -547,6 +1029,40 @@ async function listSubs(env) {
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);
   return out;
+}
+
+/* اشتراكات مستخدم واحد بس - بدل ما نقرا كل الاشتراكات في كل إشعار */
+async function listSubsFor(env, uid) {
+  const out = [];
+  const who = String(uid || '');
+  if (!who) return out;
+  let cursor;
+  do {
+    const page = await env.SUBS.list({ prefix: SUBIDX_PREFIX + who + ':', cursor });
+    for (const k of page.keys) {
+      const id = k.name.slice((SUBIDX_PREFIX + who + ':').length);
+      const raw = await env.SUBS.get(SUB_PREFIX + id);
+      if (!raw) continue;
+      try {
+        out.push(JSON.parse(raw));
+      } catch {
+        /* skip corrupt entry */
+      }
+    }
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  return out;
+}
+
+/* المسارات اللي بتغيّر إعدادات أو تشيل اشتراك: لازم ADMIN_TOKEN حقيقي أو توكن
+   فايربيز لإيميل الأدمن - هيدر الموقع لوحده مابقاش يكفي. */
+async function settingsAuth(request, env) {
+  if (hasValidToken(request, env)) return { ok: true, via: 'admin_token' };
+  const caller = await callerFromRequest(request);
+  if (caller && String(caller.email || '').toLowerCase() === ADMIN_EMAIL && caller.email_verified === true) {
+    return { ok: true, via: 'id_token', uid: caller.uid };
+  }
+  return { ok: false };
 }
 
 /* ------------------------------------------------------------- VAPID keys */
@@ -771,6 +1287,193 @@ async function fsCommit(env, idToken, writes) {
   }
 }
 
+/* ------------------------------------------------- rider Telegram bot (v2) */
+
+function riderBotToken(env) {
+  return String(env.RIDER_BOT_TOKEN || '');
+}
+
+function riderBotName(env) {
+  return String(env.RIDER_BOT_USERNAME || '').replace(/^@/, '').trim();
+}
+
+async function riderBotCall(env, method, body) {
+  const token = riderBotToken(env);
+  if (!token) return { ok: false, reason: 'no_rider_bot' };
+  try {
+    const res = await fetch('https://api.telegram.org/bot' + token + '/' + method, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    let detail = null;
+    try {
+      detail = await res.json();
+    } catch {
+      detail = null;
+    }
+    if (res.ok && detail && detail.ok === true) return { ok: true, result: detail.result };
+    return { ok: false, reason: 'telegram_error', status: res.status, detail };
+  } catch {
+    return { ok: false, reason: 'telegram_unreachable' };
+  }
+}
+
+const RIDER_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function riderCode(len) {
+  const bytes = new Uint8Array(len || 6);
+  crypto.getRandomValues(bytes);
+  let out = '';
+  for (let i = 0; i < bytes.length; i++) out += RIDER_CODE_ALPHABET[bytes[i] % RIDER_CODE_ALPHABET.length];
+  return out;
+}
+
+/* Where a rider's chat id lives: riders/{uid}.tgChatId when the ops account is
+   allowed to write it, and always in KV as riderchat:<uid>. Reads try the
+   document first so a future rules change upgrades cleanly. */
+async function riderChatId(env, uid, idToken) {
+  if (idToken) {
+    try {
+      const res = await fetch(FS_BASE + '/riders/' + encodeURIComponent(uid), {
+        headers: { authorization: 'Bearer ' + idToken },
+      });
+      if (res.ok) {
+        const j = await res.json();
+        const v = fsFields(j.fields || {}).tgChatId;
+        if (v != null && v !== '') return String(v);
+      }
+    } catch {
+      /* fall through to KV */
+    }
+  }
+  const kv = await env.SUBS.get('riderchat:' + uid);
+  return kv ? String(kv) : '';
+}
+
+async function fsGetDoc(env, path, idToken) {
+  try {
+    const res = await fetch(FS_BASE + '/' + path.split('/').map(encodeURIComponent).join('/'), {
+      headers: { authorization: 'Bearer ' + idToken },
+    });
+    if (res.status === 404) return { ok: false, reason: 'not_found' };
+    if (!res.ok) return { ok: false, reason: 'fetch_failed', status: res.status };
+    const j = await res.json();
+    return { ok: true, doc: fsFields(j.fields || {}) };
+  } catch {
+    return { ok: false, reason: 'fetch_failed' };
+  }
+}
+
+async function fsGetRider(env, uid, idToken) {
+  try {
+    const res = await fetch(FS_BASE + '/riders/' + encodeURIComponent(uid), {
+      headers: { authorization: 'Bearer ' + idToken },
+    });
+    if (res.status === 404) return { ok: false, reason: 'not_found' };
+    if (res.status === 403) return { ok: false, reason: 'forbidden' };
+    if (!res.ok) return { ok: false, reason: 'fetch_failed', status: res.status };
+    const j = await res.json();
+    return { ok: true, rider: fsFields(j.fields || {}) };
+  } catch {
+    return { ok: false, reason: 'fetch_failed' };
+  }
+}
+
+async function riderChatSave(env, uid, chatId) {
+  const fields = { tgChatId: chatId, tgLinkedAt: Date.now() };
+  let where = 'kv';
+  const ops = await opsAuth(env);
+  if (ops.ok) {
+    const writes = [
+      {
+        update: { name: 'projects/mishwar-70598/databases/(default)/documents/riders/' + uid, fields: toFsFields(fields) },
+        updateMask: { fieldPaths: Object.keys(fields) },
+      },
+    ];
+    const out = await fsCommit(env, ops.token, writes);
+    if (out.ok) where = 'doc';
+  }
+  await env.SUBS.put('riderchat:' + uid, String(chatId));
+  await env.SUBS.put('chatrider:' + chatId, String(uid));
+  return where;
+}
+
+async function handleRiderUpdate(env, update) {
+  const msg = update && update.message ? update.message : null;
+  if (!msg) return { ok: true, ignored: true };
+  const chatId = msg.chat && msg.chat.id != null ? msg.chat.id : null;
+  if (chatId == null) return { ok: true, ignored: true };
+  const text = String(msg.text || '').trim();
+  const reply = (t) => riderBotCall(env, 'sendMessage', { chat_id: chatId, text: t, disable_web_page_preview: true });
+
+  if (/^\/start\b/i.test(text)) {
+    const code = (text.split(/\s+/)[1] || '').toUpperCase();
+    if (!code) {
+      await reply('أهلاً بيك في ميشوار للمناديب 👋\nافتح لوحة المندوب في التطبيق واضغط «اربط تليجرام»، وهتاخد كود ٦ حروف. ابعتهولي هنا.');
+      return { ok: true, step: 'no_code' };
+    }
+    const raw = await env.SUBS.get('tglink:' + code);
+    let rec = null;
+    try {
+      rec = raw ? JSON.parse(raw) : null;
+    } catch {
+      rec = null;
+    }
+    if (!rec || !rec.uid) {
+      await reply('الكود ده مش صالح أو انتهت صلاحيته. افتح لوحة المندوب واضغط «اربط تليجرام» تاني.');
+      return { ok: true, step: 'bad_code' };
+    }
+    const where = await riderChatSave(env, rec.uid, chatId);
+    await env.SUBS.delete('tglink:' + code);
+    await reply('تم الربط ✅\nمن دلوقتي أي أوردر يوصلك هنا على طول، وبتحصل عليه من التطبيق.');
+    return { ok: true, step: 'linked', where };
+  }
+
+  if (/^\/(stop|unlink)\b/i.test(text)) {
+    const uid = await env.SUBS.get('chatrider:' + chatId);
+    if (uid) {
+      await env.SUBS.delete('riderchat:' + uid);
+      await env.SUBS.delete('chatrider:' + chatId);
+    }
+    await reply('تم فصل الربط. مش هيوصلك أوردرات على تليجرام لحد ما تربط تاني من لوحة المندوب.');
+    return { ok: true, step: 'unlinked' };
+  }
+
+  await reply('ابعت /start والكود اللي في لوحة المندوب عشان نربط حسابك.');
+  return { ok: true, step: 'unknown' };
+}
+
+async function riderOrderTelegram(env, order, orderId, target, idToken) {
+  if (!riderBotToken(env)) return 'no_rider_bot';
+  if (await isTestUid(env, target && target.uid)) return 'skipped_test';
+  const chat = await riderChatId(env, target.uid, idToken);
+  if (!chat) return 'rider_not_linked';
+  const money = (v) => String(Math.round(Number(v) || 0));
+  const short = orderId ? '#' + String(orderId).slice(-5) : '';
+  const lines = ['🛵 أوردر جديد ' + short];
+  if (order.shopName) lines.push('المحل: ' + String(order.shopName));
+  if (order.address) lines.push('العنوان: ' + String(order.address));
+  else if (order.district) lines.push('المنطقة: ' + String(order.district));
+  if (order.customerPhone) lines.push('تليفون العميل: ' + String(order.customerPhone));
+  const cash = String(order.payMethod || '') === 'cod' ? Number(order.total) || 0 : 0;
+  if (cash) lines.push('تحصيل كاش: ' + money(cash) + ' ج.م');
+  if (order.deliveryFee) lines.push('سعر التوصيل: ' + money(order.deliveryFee) + ' ج.م');
+  const items = Array.isArray(order.items) ? order.items : [];
+  const names = items
+    .slice(0, 6)
+    .map((it) => (it && (it.name || it.title) ? String(it.name || it.title) : ''))
+    .filter(Boolean);
+  if (names.length) lines.push('الطلب: ' + names.join('، '));
+  const res = await riderBotCall(env, 'sendMessage', {
+    chat_id: chat,
+    text: lines.join('\n'),
+    disable_web_page_preview: true,
+    reply_markup: { inline_keyboard: [[{ text: 'افتح الأوردر في التطبيق', url: RIDER_URL }]] },
+  });
+  return res.ok ? 'sent_rider' : 'error_rider';
+}
+
 /* ---------------------------------------------------- notification content */
 
 function orderEligible(kind, o, target) {
@@ -868,6 +1571,7 @@ function orderName(o) {
 }
 
 async function telegramPaywait(env, o, orderId) {
+  if (await isTestUid(env, o.customerId)) return 'skipped_test';
   const chat = tgChat(env);
   if (!env.TELEGRAM_BOT_TOKEN || !chat) return 'not_configured';
   const shown = (v) => (v === 0 || v ? String(v) : 'غير متاح');
@@ -972,6 +1676,39 @@ async function handleCallback(env, q) {
     return { ok: true, refused: true };
   }
 
+  const rd = /^rd:(ok|no):([A-Za-z0-9_-]{6,120})$/.exec(data);
+  if (rd) {
+    const act = rd[1];
+    const uid = rd[2];
+    const ops = await opsAuth(env);
+    if (!ops.ok) {
+      await answer('الأزرار لسه مش مفعّلة على السيرفر');
+      return { ok: false, error: ops.reason };
+    }
+    const fields = act === 'ok' ? { approved: true, approvedAt: Date.now() } : { approved: false, rejectedAt: Date.now() };
+    const w = await fsCommit(env, ops.token, [
+      {
+        update: {
+          name: 'projects/mishwar-70598/databases/(default)/documents/riders/' + uid,
+          fields: toFsFields(fields),
+        },
+        updateMask: { fieldPaths: Object.keys(fields) },
+      },
+    ]);
+    if (!w.ok) {
+      await answer('فشل الحفظ');
+      return { ok: false, error: w.reason };
+    }
+    await answer(act === 'ok' ? 'تمت الموافقة' : 'تم الرفض');
+    const when = new Date().toLocaleString('en-GB', { timeZone: 'Africa/Cairo' });
+    await tgEditResult(
+      env,
+      q,
+      (act === 'ok' ? '✅ تمت الموافقة على المندوب' : '❌ تم رفض المندوب') + '\nالمندوب #' + uid.slice(-6) + '\n' + when + ' (القاهرة)'
+    );
+    return { ok: true, action: act, uid };
+  }
+
   const m = /^vc:(ok|no):([A-Za-z0-9_-]{6,80})$/.exec(data);
   if (!m) {
     await answer('طلب غير معروف');
@@ -998,6 +1735,37 @@ async function handleCallback(env, q) {
     await answer('الأوردر اتعالج قبل كده');
     await tgEditResult(env, q, originalText + '\n\n' + resultLine('already', orderId, o));
     return { ok: true, already: true, paymentStatus: o.paymentStatus };
+  }
+
+  /* تأكيد الدفع من تليجرام لازم يفحص تكرار رقم العملية، زي التطبيق بالظبط:
+     تحويل واحد مايأكدش أكتر من أوردر. */
+  if (action === 'ok' && o.payTxn) {
+    const other = await fsFindConfirmedTxn(env, auth.token, String(o.payTxn), orderId);
+    if (other) {
+      await answer('رقم العملية مستخدم في أوردر تاني');
+      await tgEditResult(
+        env,
+        q,
+        originalText +
+          '\n\n⚠️ رقم العملية ' +
+          String(o.payTxn) +
+          ' متسجل قبل كده في أوردر #' +
+          String(other).slice(-5) +
+          ' — مفيش أي تغيير اتعمل. راجع كشف فودافون كاش.'
+      );
+      return { ok: true, skipped: 'duplicate_txn', other: other };
+    }
+  }
+
+  /* M7: مايتأكدش دفع أوردر مش في انتظار الدفع (ملغي مثلًا) - كان بيرجّعه للحياة */
+  if (String(o.status || '') !== 'pending_payment') {
+    await answer('الأوردر مش في انتظار الدفع');
+    await tgEditResult(
+      env,
+      q,
+      originalText + '\n\n⚠️ الأوردر حالته «' + String(o.status || '') + '» مش في انتظار الدفع — مفيش أي تغيير اتعمل.'
+    );
+    return { ok: true, skipped: 'not_pending_payment', status: o.status };
   }
 
   const now = Date.now();
@@ -1034,8 +1802,41 @@ async function handleCallback(env, q) {
     return { ok: false, error: w.reason, detail: w.detail };
   }
 
+  /* M9: بعد تأكيد الدفع من تليجرام، المناديب ياخدوا إشعار بالأوردر على طول
+     (نفس مسار riderorder) بدل ما يستنوا حد يفتح التطبيق. */
+  let riderPush = 0;
+  if (action === 'ok') {
+    try {
+      const pool = await fsPoolApproved(env, auth.token);
+      const shopLat = Number(o.shopLat);
+      const shopLng = Number(o.shopLng);
+      const near = pool
+        .map(function (r) {
+          const lat = Number(r.x && r.x.lat);
+          const lng = Number(r.x && r.x.lng);
+          const d = lat && lng && shopLat && shopLng ? kmBetween(shopLat, shopLng, lat, lng) : 9999;
+          return { uid: r.uid, d: d };
+        })
+        .filter(function (r) {
+          return r.uid;
+        })
+        .sort(function (a, b) {
+          return a.d - b.d;
+        })
+        .slice(0, 3);
+      for (const r of near) {
+        const res = await notifyNewRider(env, orderId, o, r.uid, auth.token);
+        if (res && (res.push > 0 || res.telegram === 'sent_rider')) riderPush++;
+      }
+    } catch {
+      /* الإشعار مش حرج - التأكيد نفسه تم */
+    }
+  }
+
   await answer(action === 'ok' ? 'تم التأكيد' : 'تم الرفض');
   await tgEditResult(env, q, originalText + '\n\n' + resultLine(action, orderId, o));
-  return { ok: true, action, orderId, paymentStatus: fields.paymentStatus };
+  return { ok: true, action, orderId, paymentStatus: fields.paymentStatus, riderPush: riderPush };
 }
 
+
+/* v2026-12-10: admin notifications - new account approval (rd:ok/rd:no) */
