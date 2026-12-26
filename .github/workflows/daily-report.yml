@@ -96,7 +96,10 @@ jobs:
       # - المفتاح جاي من Secret اسمه GOOGLE_SERVICE_ACCOUNT، ومابيتكتبش في أي ملف في الريبو
       # - الفولدر خاص، مش مشترك مع حد غير حساب الخدمة
       # - السكربت 06 لو لقى ملف بنفس الاسم من تشغيل قبل كده بيحدّثه، مش بيكرر نسخة تانية
+      # - ملاحظة: جوجل بترفض رفع حساب الخدمة على درايف شخصي (Service Accounts do not have
+      #   storage quota)، فالخطوة دي مابتوقفش باقي التشغيل لو فشلت
       - name: رفع النسخة الاحتياطية على درايف
+        continue-on-error: true
         env:
           GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
           DRIVE_FOLDER_ID: 1NrUyzCbLqDqyNJ5tV6as64mk59yZRTWC
