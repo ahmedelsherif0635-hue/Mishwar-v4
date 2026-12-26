@@ -7,10 +7,13 @@
 // =====================================================================
 
 // اسم الكاش. لو غيّرت الملفات المهمة، غيّر الرقم ده عشان المتصفح يجيب الجديد.
-const CACHE_NAME = "mishwar-v4-5g";
+const CACHE_NAME = "mishwar-v4-6g";
 
 // الملفات الأساسية اللي بنحفظها أول ما التطبيق يتثبت.
-const SHELL = ["./"];
+const SHELL = ["./", "manifest.json", "icons/icon-192.png", "icons/icon-512.png"];
+
+// v109: الملفات الثابتة (صور وأكواد) بتتقرا من الكاش الأول - أسرع بكتير في الفتحة التانية
+const STATIC_RE = /\.(?:png|jpe?g|webp|svg|gif|ico|css|js|woff2?|ttf)$/i;
 
 // ---------------------------------------------------------------------
 // [1] التثبيت: بنحفظ الملفات الأساسية
@@ -40,7 +43,7 @@ self.addEventListener("activate", (event) => {
 });
 
 // ---------------------------------------------------------------------
-// [3] الجلب: بنجيب من النت الأول، ولو النت وقع بنجيب من الكاش
+// [3] الجلب: الصفحة من النت الأول، والصور والملفات الثابتة من الكاش الأول
 // ---------------------------------------------------------------------
 self.addEventListener("fetch", (event) => {
   const request = event.request;
@@ -50,17 +53,57 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  const url = new URL(request.url);
+  const isPage =
+    request.mode === "navigate" || url.pathname.endsWith("/") || /\.html?$/i.test(url.pathname);
+
+  // [أ] الصفحة: من الشبكة الأول عشان أي تعديل يوصل فورًا، ولو النت وقع من الكاش
+  if (isPage) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          /* v107: بنكاش الردود الناجحة بس - رد 404 أو 500 مايتخزنش ويظهر مكان الصفحة (L9) */
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((cached) => cached || caches.match("./"))),
+    );
+    return;
+  }
+
+  // [ب] الصور والملفات الثابتة: من الكاش الأول (مفيش رحلة شبكة لو موجودة)
+  if (STATIC_RE.test(url.pathname)) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request)
+          .then((response) => {
+            if (response.ok) {
+              const copy = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            }
+            return response;
+          })
+          .catch(() => caches.match(request));
+      }),
+    );
+    return;
+  }
+
+  // [ج] أي حاجة تانية: من الشبكة الأول ولو وقعت من الكاش
   event.respondWith(
     fetch(request)
       .then((response) => {
-        /* v107: بنكاش الردود الناجحة بس - رد 404 أو 500 مايتخزنش ويظهر مكان الصفحة (L9) */
         if (response.ok) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
         }
         return response;
       })
-      .catch(() => caches.match(request).then((cached) => cached || caches.match("./"))),
+      .catch(() => caches.match(request)),
   );
 });
 
@@ -100,11 +143,4 @@ self.addEventListener("notificationclick", (event) => {
       return clients.openWindow(url);
     }),
   );
-});
-
-// ---------------------------------------------------------------------
-// [4] رسالة من الصفحة: نفعّل النسخة الجديدة على طول
-// ---------------------------------------------------------------------
-self.addEventListener("message", (event) => {
-  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
