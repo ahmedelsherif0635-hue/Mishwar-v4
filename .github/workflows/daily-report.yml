@@ -97,7 +97,10 @@ jobs:
       # - المسار backups/ والملف باسم mishwar-YYYY-MM-DD.zip
       # - آخر 30 نسخة بس اللي بتفضل، والأقدم بيتمسح تلقائيًا
       # - (درايف اتشال: جوجل بترفض رفع حساب خدمة على درايف شخصي — Service Accounts do not have storage quota)
+      # - ملاحظة: الباكيت لسه مش موجود، ومش هيتعمل غير لما يتفعّل الفاتورة (Blaze) على المشروع،
+      #   فالخطوة دي مابتوقفش باقي التشغيل لحد ما نقرر البديل
       - name: رفع النسخة الاحتياطية على Firebase Storage
+        continue-on-error: true
         env:
           STORAGE_BUCKET: mishwar-70598.firebasestorage.app
         run: |
