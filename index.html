@@ -1098,6 +1098,10 @@
               >Your account stays pending until the owner checks your ID and approves it.</small
             >
           </div>
+          <small class="hint"
+            >By creating an account you agree to our
+            <a href="privacy.html">Privacy Policy</a>.</small
+          >
         </div>
         <input id="aMail" type="email" placeholder="Email" autocomplete="email" /><input
           id="aPass"
@@ -1119,6 +1123,26 @@
         >
         <div class="err" id="aErr"></div>
         <button class="go" id="aGo">Sign in</button>
+      </div>
+    </div>
+    <!-- نافذة تأكيد حذف الحساب -->
+    <div class="mwmodal" id="delm">
+      <div class="mwbox">
+        <button class="xx" id="delx">&times;</button>
+        <h3>Delete my account</h3>
+        <div style="font-size: 13.5px; line-height: 1.75; color: #456; margin: 0 0 10px">
+          Your account, your orders and your personal data will be deleted for good. This cannot
+          be undone.
+        </div>
+        <input
+          id="delPass"
+          type="password"
+          placeholder="Your password"
+          autocomplete="current-password"
+        />
+        <small class="hint">Type your password to confirm it is really you.</small>
+        <div class="err" id="delErr"></div>
+        <button class="go" id="delGo" type="button">Delete permanently</button>
       </div>
     </div>
     <!-- نافذة عنوان التوصيل -->
@@ -1175,6 +1199,24 @@
         <div id="ordList"></div>
       </section>
     </div>
+    <!-- صفحة الحساب -->
+    <div class="page" id="page-account" style="display: none">
+      <section class="popular">
+        <div class="topbar">
+          <div class="popular-header" style="margin: 0; flex: 1"><h2>My Account</h2></div>
+          <a
+            href="#"
+            class="btn"
+            onclick="
+              go('#');
+              return false;
+            "
+            >&larr; Back to Home</a
+          >
+        </div>
+        <div id="accBody"></div>
+      </section>
+    </div>
     <!-- صفحة المندوب -->
     <div class="page" id="page-rider" style="display: none">
       <section class="popular">
@@ -1224,7 +1266,7 @@
     
     <script src="shops-data.js"></script>
     <script src="firebase-config.js"></script>
-    <script src="app-v34.js?v=34"></script>
+    <script src="app-v35.js?v=35"></script>
   <script>
       /* تحديث تلقائي: أي متصفح عنده نسخة قديمة يجيب الجديدة لوحده */
       (function () {
