@@ -1145,6 +1145,18 @@
         <button class="go" id="delGo" type="button">Delete permanently</button>
       </div>
     </div>
+    <!-- نافذة تعديل بياناتي -->
+    <div class="mwmodal" id="editm">
+      <div class="mwbox">
+        <button class="xx" id="editx">&times;</button>
+        <h3>Edit my info</h3>
+        <input id="editName" placeholder="Your name" autocomplete="name" />
+        <input id="editPhone" placeholder="Phone number" inputmode="tel" autocomplete="tel" />
+        <small class="hint">Your email cannot be changed here.</small>
+        <div class="err" id="editErr"></div>
+        <button class="go" id="editGo" type="button">Save</button>
+      </div>
+    </div>
     <!-- نافذة عنوان التوصيل -->
     <div class="mwmodal" id="addrm">
       <div class="mwbox">
@@ -1266,7 +1278,7 @@
     
     <script src="shops-data.js"></script>
     <script src="firebase-config.js"></script>
-    <script src="app-v36.js?v=36"></script>
+    <script src="app-v37.js?v=37"></script>
   <script>
       /* تحديث تلقائي: أي متصفح عنده نسخة قديمة يجيب الجديدة لوحده */
       (function () {
